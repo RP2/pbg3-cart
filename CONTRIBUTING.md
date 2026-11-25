@@ -38,7 +38,7 @@ Do not include save contents or personal paths.
 
 ## Private material
 
-The repository is private until v0.1 and becomes public with its full history. Do not commit:
+The repository is private until v0.1 and becomes public with its full history. Every tracked file and commit message must be public-safe already; privacy is not a substitute for redaction. Do not commit:
 
 - raw notes, interview transcripts, or opinions about upstream projects
 - filled hardware reports, reader serials, cart labels, save fingerprints, or save hashes

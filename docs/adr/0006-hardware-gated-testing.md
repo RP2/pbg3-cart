@@ -13,7 +13,7 @@ Use three thin layers:
 
 1. Pure-logic tests in CI for fingerprinting, reconciliation, hashing, backup pruning, manifest verification, and CLI parsing.
 2. One process-boundary stub behind `CartBackend`/`BotRuntime` for orchestration order and abort semantics. No GBxCart emulator.
-3. A hardware smoke suite run against a real reader and a disposable reproduction cartridge. Releases are gated on a completed hardware report.
+3. A hardware smoke suite run against a real reader and a test cartridge you own. Releases are gated on a completed hardware report.
 
 ## Consequences
 

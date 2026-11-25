@@ -168,7 +168,7 @@ Global settings and per-cartridge settings. Per-cartridge defaults include bot m
 
 - **Pure logic in CI**: fingerprint stability, reconciliation matrix, hash and verification rules, backup pruning, manifest verification, CLI parsing.
 - **One process-boundary stub**: `CartBackend` and `BotRuntime` fakes assert ordering and abort-before-write. No protocol emulation.
-- **Hardware smoke gates releases**: real reader plus disposable reproduction cartridge. Covers dump, backup, restore, readback verification, abort paths, cartridge removal, state mismatch, and checkpoint.
+- **Hardware smoke gates releases**: real reader plus a test cartridge you own. Covers dump, backup, restore, readback verification, abort paths, cartridge removal, state mismatch, and checkpoint.
 - **No copyrighted fixtures.** Synthetic save blobs for parsing; real cartridge for hardware behavior.
 - Shiny handoff is tested with injected HTTP sequences, not by forcing a real shiny.
 

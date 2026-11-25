@@ -2,6 +2,8 @@
 
 Status: repository stays private until v0.1.
 
+Default assumption: every tracked file and commit message is public. Write as if the repository is already public, even while it is private.
+
 ## Purpose
 
 Publish the project's contract, not the working material. A private repo becomes public with its entire history, so anything committed now is permanent unless history is rewritten.

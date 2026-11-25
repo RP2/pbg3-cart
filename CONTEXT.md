@@ -76,7 +76,7 @@ One of a bounded set of recent cartridge save snapshots. Default retention is te
 
 ## Hardware smoke
 
-A release-gating test run against a real GBxCart and a disposable reproduction cartridge. It covers dump, backup, restore, verification, abort paths, and cartridge removal. It is not a CI substitute for pure-logic tests.
+A release-gating test run against a real GBxCart and a test cartridge you own. It covers dump, backup, restore, verification, abort paths, and cartridge removal. It is not a CI substitute for pure-logic tests.
 
 ## Process-boundary stub
 

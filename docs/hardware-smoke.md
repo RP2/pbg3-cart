@@ -1,12 +1,12 @@
 # Hardware smoke
 
-Release gate. Run against a real GBxCart RW and a disposable reproduction cartridge. Do not run destructive tests on a save you care about.
+Release gate. Run against a real GBxCart RW and a test cartridge you own. Do not run destructive tests on a save you care about.
 
 ## Prerequisites
 
 - Linux test machine with the release binary.
 - GBxCart RW connected; `pbg3 doctor` sees it.
-- Disposable GBA reproduction cartridge with a supported English Gen 3 game and a known save.
+- Test GBA cartridge you own (or a blank flash cartridge loaded with a ROM you legally own), with a supported English Gen 3 game and a save you can replace.
 - A second backup of the save, stored outside the test machine.
 - `pbg3 backup` verified before any destructive step.
 

@@ -76,7 +76,8 @@ No fork of pokebot. No reimplementation of FlashGBX or mGBA.
 
 ## Legal and provenance
 
-- You must own the cartridge and dump your own ROM. Do not distribute ROMs, BIOS files, or saves.
+- You must own the cartridge and use a legally obtained ROM. Do not distribute ROMs, BIOS files, or saves.
+- Dumping, save transfer, and modification rules vary by jurisdiction. This is not legal advice; check your local law.
 - Saves produced by an emulator and written to a cartridge are not the same as saves obtained on hardware. Community standards vary. This tool does not claim otherwise.
 - Unofficial. Not affiliated with pokebot-gen3, FlashGBX, mGBA, Nintendo, or their maintainers.
 - License: GPL-3.0. See `LICENSE`.

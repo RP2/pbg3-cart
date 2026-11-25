@@ -242,7 +242,7 @@ Deliverables:
 - Recovery documentation.
 
 Acceptance:
-- Full hardware smoke passes on a disposable reproduction cartridge.
+- Full hardware smoke passes on a test cartridge you own.
 - Cartridge is byte-identical after every aborted write.
 - Long soak shows bounded memory, disk, and backup growth.
 - No manual file editing required in any supported flow.
