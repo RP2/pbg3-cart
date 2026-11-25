@@ -1,0 +1,56 @@
+# Rust
+/target/
+**/*.rs.bk
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Local runtime, data, caches
+/runtime/
+/generations/
+/carts/
+/profiles/
+/logs/
+/cache/
+*.log
+*.jsonl
+
+# Cartridge and emulator artifacts
+*.gba
+*.agb
+*.sav
+*.ss1
+*.ss2
+*.state
+roms/
+saves/
+states/
+
+# Build and release
+/dist/
+*.AppImage
+*.deb
+*.rpm
+*.tar.gz
+*.zip
+
+# Raw working notes and private material (never publish)
+/notes/
+/docs/private/
+/hardware-reports/
+*.local.md
+
+# Secrets and local config
+.env
+.env.*
+*.pem
+*.key
+
+# Editor and OS
+.DS_Store
+.idea/
+.vscode/
+*.swp
