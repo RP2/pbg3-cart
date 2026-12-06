@@ -8,7 +8,11 @@ The physical Game Boy Advance game cartridge. It contains ROM and cartridge save
 
 ## Cartridge save
 
-The save data stored in the cartridge's save memory (SRAM or flash). In this project, only the cartridge save is written back to hardware. Do not call an emulator save state a "save" in this project.
+The save data stored in the cartridge's save memory (SRAM or flash). It is 128 KiB for the supported games. In this project, only the cartridge save is written back to hardware. Do not call an emulator save state a "save" in this project.
+
+## Cart save trailer
+
+The 16-byte RTC trailer that mGBA/pokebot appends to a cartridge save. A bot save is the 128 KiB cartridge save plus this trailer. The trailer is never written to the cartridge.
 
 ## In-game save
 
@@ -36,7 +40,7 @@ A stable value derived from trainer data in the cartridge save (trainer ID, secr
 
 ## Cartridge profile
 
-The per-cartridge state kept by this project: label, fingerprint, cached ROM reference, last synced cartridge save hash, pinned runtime generation, and per-cart settings.
+The per-cartridge state kept by this project: label, fingerprint, cached ROM reference, last synced cartridge save hash, and per-cart settings.
 
 ## Bot profile
 
@@ -54,13 +58,9 @@ Writing a completed in-game save snapshot to the cartridge, then reading it back
 
 The moment the bot detects a shiny, creates a shiny save state, and switches to Manual mode. The user then catches and saves manually. The CLI stays alive, notifies, and syncs the resulting in-game save.
 
-## Pinned manifest
+## Installed tools
 
-The tested set of component versions: pokebot commit, FlashGBX version, uv version, Python version, and wrapper version. Updates are atomic across the set and can be rolled back as one generation.
-
-## Runtime generation
-
-An immutable installed set of components produced from a pinned manifest. The CLI activates one generation at a time and keeps the previous generation for rollback.
+The user-provided FlashGBX and pokebot-gen3 installations. v1 records their paths and does not download, pin, or update them.
 
 ## ROM cache
 
@@ -85,7 +85,7 @@ A test double for the `CartBackend` or `BotRuntime` boundary. It returns canned 
 ## Do not confuse
 
 - Cartridge save vs emulator save state.
+- Cartridge save vs cart save trailer vs bot save.
 - In-game save vs checkpoint vs save sync vs save state.
 - Cartridge identity vs ROM hash.
 - Bot profile vs cartridge profile.
-- Runtime generation vs pinned manifest.

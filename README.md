@@ -1,6 +1,6 @@
 # pbg3-cart
 
-Status: design scaffold. Repository private until v0.1. No code yet.
+Status: v1 scaffold. S0 (`doctor`, config, save helpers) works. No cartridge writes yet.
 
 An unofficial Linux CLI for running [pokebot-gen3](https://github.com/40Cakes/pokebot-gen3) against a physical Game Boy Advance cartridge through a [GBxCart RW](https://www.gbxcart.com/) and [FlashGBX](https://github.com/Lesserkuma/FlashGBX).
 
@@ -13,10 +13,10 @@ The bot is excellent, but using it with a real cartridge currently means dumping
 pbg3-cart treats the cartridge as the source of truth:
 
 - Dumps and caches the ROM once.
-- Creates the bot profile automatically.
-- Runs the bot headless at unthrottled speed.
-- Streams completed in-game saves to the cartridge with verification.
-- On a shiny, keeps the bot alive in Manual, notifies you, and syncs after you catch and save.
+- Creates the bot profile from the cartridge save.
+- Runs the bot GUI at unthrottled speed with audio on.
+- Streams completed in-game saves to the cartridge with readback verification.
+- On a shiny, lets pokebot switch to Manual, enable video and play audio; you catch and save, then the save syncs.
 - On an explicit stop, optionally runs an in-game checkpoint before syncing.
 - Refuses to write when the cartridge and emulator state disagree in a dangerous way.
 
@@ -27,6 +27,7 @@ pbg3-cart treats the cartridge as the source of truth:
 - Any mismatch aborts and leaves the cartridge as it was.
 - Stale emulator states are archived, never silently discarded.
 - One cartridge, one session, one serialized I/O queue.
+- FlashGBX exit codes are advisory only. The wrapper verifies files and readback.
 
 ## Supported
 
@@ -36,41 +37,43 @@ Planned v1:
 - GBxCart RW via FlashGBX.
 - English Pokémon Ruby, Sapphire, Emerald, FireRed, and LeafGreen.
 - One cartridge at a time.
-- Unthrottled emulation, headless.
-- Terminal, desktop, and optional webhook notifications.
+- Unthrottled emulation with the pokebot GUI available for manual shiny catching.
+- Terminal and desktop notifications. No webhooks in v1.
 
-Not supported: live cartridge RAM access, input injection on real hardware, parallel cart-backed hunts, Windows, macOS, GUI, auto-catching shinies.
+Not supported: live cartridge RAM access, input injection on real hardware, parallel cart-backed hunts, Windows, macOS, our own GUI, auto-catching shinies.
 
 ## Planned usage
 
-```
+```text
 pbg3 doctor
 pbg3 init
+pbg3 add emerald
 pbg3 carts
 pbg3 run --cart emerald --mode "Static Soft Resets" --speed 0
-pbg3 stop
 pbg3 status
-pbg3 update
-pbg3 rollback
+pbg3 stop [--checkpoint]
+pbg3 sync
 ```
 
 ## Architecture
 
-- Rust CLI and supervisor.
-- FlashGBX subprocess for cartridge I/O.
-- uv-managed Python runtime and pinned pokebot checkout.
-- Pinned manifest for pokebot, FlashGBX, uv, Python, libmgba, and the wrapper.
-- Small pokebot plugin for the `SaveAndQuit` checkpoint mode.
-- HTTP polling for shiny handoff and health.
+- Python 3.11+ CLI, standard library only for v1.
+- Existing pokebot-gen3 install and its `.venv`; existing FlashGBX AppImage.
+- FlashGBX subprocess for all cartridge I/O.
+- pokebot GUI subprocess at unthrottled speed; not headless, because the shiny handoff needs the window for manual play.
+- A small pokebot plugin for the `SaveAndQuit` checkpoint mode.
+- HTTP polling for health, Manual-mode transition, and shiny detection.
+- Save normalization: cartridge saves are 128 KiB; pokebot/mGBA saves are 128 KiB plus a 16-byte RTC trailer.
 
-No fork of pokebot. No reimplementation of FlashGBX or mGBA.
+No fork of pokebot. No reimplementation of FlashGBX or mGBA. No runtime downloader or updater in v1.
 
 ## Documentation
 
 - `CONTEXT.md` — glossary.
 - `docs/specs/pbg3-cart.md` — behavior and contracts.
-- `docs/plan.md` — phases, acceptance criteria, risks.
+- `docs/plan.md` — slices, acceptance criteria, risks.
 - `docs/adr/` — hard decisions.
+- `docs/udev.md` — reader permissions.
 - `docs/hardware-smoke.md` — release gate.
 - `docs/publishing.md` — private-until-v0.1 gate and redaction checklist.
 

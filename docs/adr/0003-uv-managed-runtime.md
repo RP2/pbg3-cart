@@ -1,6 +1,6 @@
 # ADR 0003: uv-managed Python runtime; no system Python requirement
 
-- Status: Accepted
+- Status: Deferred for v1 (see ADR 0009)
 - Date: 2026-11-25
 
 ## Context
