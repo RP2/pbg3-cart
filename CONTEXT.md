@@ -30,6 +30,10 @@ Game progress that the user wants to keep. Progress only becomes durable in the 
 
 One run of the CLI that owns one bot process and one cartridge. A session starts with cartridge reconciliation and ends with a graceful stop, optional checkpoint, and sync. One cartridge has at most one session at a time.
 
+## Session lock
+
+An exclusive lock held for the lifetime of a cartridge-backed command. Prevents concurrent cartridge I/O. `pbg3 status` reads the session state; `pbg3 stop` requests a graceful stop.
+
 ## Cartridge identity
 
 The stable identity of a specific cartridge. Derived from a save fingerprint plus a user-assigned label. ROM hash alone is insufficient because two cartridges of the same game share it.

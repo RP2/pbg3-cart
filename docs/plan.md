@@ -202,6 +202,14 @@ Acceptance:
 - `--confirm` takes a pre-write backup, verifies the save core, writes the identical core plus a corrected RTC trailer, and verifies both on readback.
 - No silent RTC writes. Implemented alongside S2.
 
+## Session control
+
+- `pbg3 run` acquires an exclusive lock and writes `run/session.json`.
+- `pbg3 status` reads the session state and pings the bot HTTP endpoint if available.
+- `pbg3 stop` sends SIGTERM to the run process; the run process terminates the bot gracefully, stops the sync watcher, and releases the lock.
+- All cart-touching commands acquire the same lock and refuse if a session is active.
+- Single entry point: `python pbg3.py <command>`.
+
 ## Risks
 
 | Risk | Impact | Mitigation |

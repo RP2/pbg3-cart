@@ -6,6 +6,19 @@ An unofficial Linux CLI for running [pokebot-gen3](https://github.com/40Cakes/po
 
 Insert the cartridge, run one command, let the bot hunt or grind at emulator speed, then unplug with a verified save on the cartridge.
 
+## Quick start
+
+```bash
+source .venv/bin/activate
+python pbg3.py doctor
+python pbg3.py carts
+python pbg3.py run --cart emerald --mode "Starters"
+python pbg3.py status
+python pbg3.py stop
+```
+
+`pbg3.py` is the single entry point. The console script `pbg3` is also available if you install the project into `.venv`, but it is not required.
+
 ## Why
 
 The bot is excellent, but using it with a real cartridge currently means dumping ROMs, copying saves, tracking which save is newer, and writing back by hand. That is slow and easy to get wrong.

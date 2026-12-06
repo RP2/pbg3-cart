@@ -3,9 +3,15 @@
 from __future__ import annotations
 
 import argparse
+import json
 import os
+import signal
 import sys
 import time
+import urllib.error
+import urllib.request
+from dataclasses import replace
+from datetime import datetime
 from pathlib import Path
 
 from . import __version__
@@ -20,6 +26,14 @@ from .config import ConfigError, detect_flashgbx, detect_pokebot, load_config, w
 from .doctor import exit_code, render, run_checks
 from .flashgbx import FlashGBX, FlashGBXError
 from .rtc import RtcError, read_rtc_status, set_rtc
+from .session import (
+    SessionError,
+    SessionLock,
+    SessionState,
+    is_pid_alive,
+    read_state,
+    write_state,
+)
 from .sync import SyncError, SyncService, latest_snapshot, sync_snapshot
 from .write_test import WriteTestError, write_test
 
@@ -95,6 +109,11 @@ def build_parser() -> argparse.ArgumentParser:
     sync_parser = subparsers.add_parser("sync", help="sync the latest in-game save to the cartridge")
     sync_parser.add_argument("--cart", required=True, help="cartridge profile label")
 
+    status_parser = subparsers.add_parser("status", help="show the active session")
+    status_parser.add_argument("--json", action="store_true", help="print JSON")
+
+    subparsers.add_parser("stop", help="stop the active session gracefully")
+
     subparsers.add_parser("version", help="print the pbg3-cart version")
     return parser
 
@@ -165,16 +184,17 @@ def cmd_add(args: argparse.Namespace) -> int:
     backend = FlashGBX(config.flashgbx, config.data_dir)
     print(f"reading cartridge (read-only) into {config.data_dir}")
     try:
-        profile = add_cart(
-            config.data_dir,
-            config.pokebot / "roms",
-            args.label,
-            backend,
-            allow_unknown_rom=args.allow_unknown_rom,
-            allow_bad_rom_checksum=args.allow_bad_rom_checksum,
-            progress=_render_rom_progress,
-            status=lambda message: print(f"  {message}...", flush=True),
-        )
+        with SessionLock(config.data_dir, args.label):
+            profile = add_cart(
+                config.data_dir,
+                config.pokebot / "roms",
+                args.label,
+                backend,
+                allow_unknown_rom=args.allow_unknown_rom,
+                allow_bad_rom_checksum=args.allow_bad_rom_checksum,
+                progress=_render_rom_progress,
+                status=lambda message: print(f"  {message}...", flush=True),
+            )
     finally:
         sys.stderr.write("\n")
         sys.stderr.flush()
@@ -221,13 +241,14 @@ def cmd_write_test(args: argparse.Namespace) -> int:
         print("error: FlashGBX not configured; run pbg3 init", file=sys.stderr)
         return 2
     backend = FlashGBX(config.flashgbx, config.data_dir)
-    result = write_test(
-        config.data_dir,
-        args.cart,
-        backend,
-        confirm=args.confirm,
-        status=lambda message: print(f"  {message}...", flush=True),
-    )
+    with SessionLock(config.data_dir, args.cart):
+        result = write_test(
+            config.data_dir,
+            args.cart,
+            backend,
+            confirm=args.confirm,
+            status=lambda message: print(f"  {message}...", flush=True),
+        )
     print(f"cart: {result.label}")
     print(f"pre-write backup: {result.backup_path}")
     print(f"core sha256: {result.core_sha256}")
@@ -245,33 +266,34 @@ def cmd_rtc(args: argparse.Namespace) -> int:
         print("error: FlashGBX not configured; run pbg3 init", file=sys.stderr)
         return 2
     backend = FlashGBX(config.flashgbx, config.data_dir)
-    status = read_rtc_status(config.data_dir, args.cart, backend)
-    print(f"cart: {status.label} ({status.game_code})")
-    if not status.has_rtc_game:
-        print("RTC: this game has no RTC")
-        return 0
+    with SessionLock(config.data_dir, args.cart):
+        status = read_rtc_status(config.data_dir, args.cart, backend)
+        print(f"cart: {status.label} ({status.game_code})")
+        if not status.has_rtc_game:
+            print("RTC: this game has no RTC")
+            return 0
 
-    cart_time = status.cart_time.isoformat(sep=" ") if status.cart_time else "not available"
-    print(f"cart RTC: {cart_time}")
-    print(f"system:   {status.system_time.isoformat(sep=' ')}")
-    if status.delta_seconds is not None:
-        print(f"delta:    {status.delta_seconds:+d} seconds")
-    if not status.needs_set:
-        print("RTC: within tolerance")
-        return 0
+        cart_time = status.cart_time.isoformat(sep=" ") if status.cart_time else "not available"
+        print(f"cart RTC: {cart_time}")
+        print(f"system:   {status.system_time.isoformat(sep=' ')}")
+        if status.delta_seconds is not None:
+            print(f"delta:    {status.delta_seconds:+d} seconds")
+        if not status.needs_set:
+            print("RTC: within tolerance")
+            return 0
 
-    print("RTC: needs set")
-    if not args.confirm:
-        print("re-run with --confirm to write the RTC from system time")
-        return 0
+        print("RTC: needs set")
+        if not args.confirm:
+            print("re-run with --confirm to write the RTC from system time")
+            return 0
 
-    result = set_rtc(
-        config.data_dir,
-        args.cart,
-        backend,
-        confirm=True,
-        status=lambda message: print(f"  {message}...", flush=True),
-    )
+        result = set_rtc(
+            config.data_dir,
+            args.cart,
+            backend,
+            confirm=True,
+            status=lambda message: print(f"  {message}...", flush=True),
+        )
     if not result.wrote:
         print("RTC already within tolerance; no write performed")
         return 0
@@ -291,21 +313,56 @@ def cmd_run(args: argparse.Namespace) -> int:
     if config.flashgbx is None:
         print("error: FlashGBX not configured; run pbg3 init", file=sys.stderr)
         return 2
-    backend = FlashGBX(config.flashgbx, config.data_dir)
-    profile = refresh_profile_from_cart(
-        config.data_dir,
-        args.cart,
-        backend,
-        status=lambda message: print(f"  {message}...", flush=True),
-    )
-    bot_profile = prepare_bot_profile(config, profile)
-    print(f"bot profile: {bot_profile.name} ({bot_profile.path})")
-    print(f"HTTP: http://127.0.0.1:{bot_profile.http_port}/emulator")
-    bot_run = launch_bot(config, bot_profile, mode=args.mode, speed=args.speed)
-    print(f"log: {bot_run.log_path}")
 
+    backend = FlashGBX(config.flashgbx, config.data_dir)
+    lock = SessionLock(config.data_dir, args.cart)
+    lock.acquire()
+    state = SessionState(
+        label=args.cart,
+        wrapper_pid=os.getpid(),
+        bot_pid=None,
+        mode=args.mode,
+        http_port=None,
+        bot_profile=None,
+        log_path=None,
+        started_at=datetime.now().isoformat(timespec="seconds"),
+    )
+    write_state(config.data_dir, state)
+
+    bot_run = None
     service: SyncService | None = None
+    stop_requested = False
     try:
+        profile = refresh_profile_from_cart(
+            config.data_dir,
+            args.cart,
+            backend,
+            status=lambda message: print(f"  {message}...", flush=True),
+        )
+        bot_profile = prepare_bot_profile(config, profile)
+        print(f"bot profile: {bot_profile.name} ({bot_profile.path})")
+        print(f"HTTP: http://127.0.0.1:{bot_profile.http_port}/emulator")
+        bot_run = launch_bot(config, bot_profile, mode=args.mode, speed=args.speed)
+        print(f"log: {bot_run.log_path}")
+
+        state = replace(
+            state,
+            bot_pid=bot_run.process.pid,
+            http_port=bot_profile.http_port,
+            bot_profile=str(bot_profile.path),
+            log_path=str(bot_run.log_path),
+        )
+        write_state(config.data_dir, state)
+
+        def request_stop(signum, frame) -> None:
+            nonlocal stop_requested
+            stop_requested = True
+            if bot_run is not None and bot_run.process.poll() is None:
+                bot_run.process.terminate()
+
+        signal.signal(signal.SIGTERM, request_stop)
+        signal.signal(signal.SIGINT, request_stop)
+
         data = wait_for_http(bot_run)
         game = data.get("game", {}) if isinstance(data.get("game"), dict) else {}
         print(f"mode: {data.get('bot_mode')}")
@@ -330,20 +387,19 @@ def cmd_run(args: argparse.Namespace) -> int:
         service.start()
         print(f"watching saves: {bot_profile.path / 'saves'}")
         print("cartridge only needed for save sync; safe to disconnect while hunting")
-        print("running; Ctrl+C to stop")
+        print("running; Ctrl+C or 'pbg3 stop' to stop")
         bot_run.process.wait()
-        print(f"bot exited with {bot_run.process.returncode}")
+        if stop_requested:
+            print("stopped by request")
+        else:
+            print(f"bot exited with {bot_run.process.returncode}")
         return 0
-    except KeyboardInterrupt:
-        print("\nstopped")
-        return 130
-    except BotError:
-        raise
     finally:
         if service is not None:
             service.stop()
-        if bot_run.process.poll() is None:
+        if bot_run is not None and bot_run.process.poll() is None:
             stop_bot(bot_run)
+        lock.release()
 
 
 def cmd_refresh(args: argparse.Namespace) -> int:
@@ -352,12 +408,13 @@ def cmd_refresh(args: argparse.Namespace) -> int:
         print("error: FlashGBX not configured; run pbg3 init", file=sys.stderr)
         return 2
     backend = FlashGBX(config.flashgbx, config.data_dir)
-    profile = refresh_profile_from_cart(
-        config.data_dir,
-        args.cart,
-        backend,
-        status=lambda message: print(f"  {message}...", flush=True),
-    )
+    with SessionLock(config.data_dir, args.cart):
+        profile = refresh_profile_from_cart(
+            config.data_dir,
+            args.cart,
+            backend,
+            status=lambda message: print(f"  {message}...", flush=True),
+        )
     print(f"cart: {profile.label}")
     print(f"  game:  {profile.game_name or profile.game_title} ({profile.game_code})")
     print(f"  save:  {profile.save_sha256} ({profile.save_size} bytes)")
@@ -379,13 +436,14 @@ def cmd_sync(args: argparse.Namespace) -> int:
         print(f"error: no save snapshots found in {saves_dir}", file=sys.stderr)
         return 1
     backend = FlashGBX(config.flashgbx, config.data_dir)
-    result = sync_snapshot(
-        config.data_dir,
-        args.cart,
-        backend,
-        snapshot,
-        status=lambda message: print(f"  {message}...", flush=True),
-    )
+    with SessionLock(config.data_dir, args.cart):
+        result = sync_snapshot(
+            config.data_dir,
+            args.cart,
+            backend,
+            snapshot,
+            status=lambda message: print(f"  {message}...", flush=True),
+        )
     print(f"snapshot: {result.snapshot}")
     print(f"core sha256: {result.core_sha256}")
     if not result.wrote:
@@ -395,6 +453,82 @@ def cmd_sync(args: argparse.Namespace) -> int:
     print(f"rolling backup:   {result.rolling_backup}")
     print("save core written and readback verified")
     return 0
+
+
+def cmd_status(args: argparse.Namespace) -> int:
+    config = load_config(args.config)
+    state = read_state(config.data_dir)
+    if state is None:
+        if args.json:
+            print(json.dumps({"active": False}, indent=2))
+        else:
+            print("no active session")
+        return 0
+
+    alive = is_pid_alive(state.wrapper_pid)
+    emulator = None
+    error = None
+    if state.http_port is not None:
+        try:
+            with urllib.request.urlopen(
+                f"http://127.0.0.1:{state.http_port}/emulator", timeout=2
+            ) as response:
+                emulator = json.loads(response.read().decode("utf-8"))
+        except (urllib.error.URLError, TimeoutError, json.JSONDecodeError, OSError) as exc:
+            error = str(exc)
+
+    payload = {
+        "active": True,
+        "alive": alive,
+        "state": state.to_dict(),
+        "emulator": emulator,
+        "error": error,
+    }
+    if args.json:
+        print(json.dumps(payload, indent=2))
+        return 0
+
+    print(f"session: {state.label}")
+    print(f"wrapper pid: {state.wrapper_pid} ({'alive' if alive else 'dead'})")
+    if state.bot_pid is not None:
+        print(f"bot pid: {state.bot_pid}")
+    print(f"mode: {state.mode}")
+    print(f"started: {state.started_at}")
+    if state.http_port is not None:
+        print(f"HTTP: http://127.0.0.1:{state.http_port}/emulator")
+    if emulator:
+        game = emulator.get("game", {}) if isinstance(emulator.get("game"), dict) else {}
+        print(
+            f"bot: {emulator.get('bot_mode')} "
+            f"fps={emulator.get('current_fps')} game={game.get('name')}"
+        )
+    elif error:
+        print(f"bot: not responding ({error})")
+    if not alive:
+        print("note: stale state; the wrapper process is gone")
+    return 0
+
+
+def cmd_stop(args: argparse.Namespace) -> int:
+    config = load_config(args.config)
+    state = read_state(config.data_dir)
+    if state is None:
+        print("no active session")
+        return 1
+    if not is_pid_alive(state.wrapper_pid):
+        print("session wrapper is not alive; stale state")
+        return 1
+
+    os.kill(state.wrapper_pid, signal.SIGTERM)
+    print(f"stop requested for {state.label} (pid {state.wrapper_pid})")
+    deadline = time.monotonic() + 35
+    while time.monotonic() < deadline:
+        if not is_pid_alive(state.wrapper_pid):
+            print("session stopped")
+            return 0
+        time.sleep(0.2)
+    print("stop requested, but the session is still running; check pbg3 status")
+    return 1
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -423,10 +557,14 @@ def main(argv: list[str] | None = None) -> int:
             return cmd_run(args)
         if args.command == "sync":
             return cmd_sync(args)
+        if args.command == "status":
+            return cmd_status(args)
+        if args.command == "stop":
+            return cmd_stop(args)
     except ConfigError as error:
         print(f"error: {error}", file=sys.stderr)
         return 2
-    except (CartError, FlashGBXError, WriteTestError, RtcError, BotError, SyncError) as error:
+    except (CartError, FlashGBXError, WriteTestError, RtcError, BotError, SyncError, SessionError) as error:
         print(f"error: {error}", file=sys.stderr)
         return 1
     except KeyboardInterrupt:

@@ -143,6 +143,8 @@ A cartridge profile is reused across hunts. Changing the bot mode does not creat
 
 ### CLI surface
 
+The single entry point is `python pbg3.py <command>`. All commands below use that form.
+
 ```text
 pbg3 doctor
 pbg3 init
@@ -159,7 +161,9 @@ pbg3 rtc --cart LABEL [--confirm]
 pbg3 logs
 ```
 
-`run` is a foreground supervisor. `stop` uses a local control socket to request graceful shutdown. Ctrl+C follows the same path. `--json` is supported on status and doctor.
+`run` is a foreground supervisor. `stop` uses the session state file to send a graceful stop to the run process. Ctrl+C follows the same path. `--json` is supported on status and doctor.
+
+A session lock prevents two cart-backed commands from running at once. `run`, `add`, `refresh`, `write-test`, `rtc`, and `sync` acquire it. `status` reports the active session; `stop` requests a graceful shutdown.
 
 ### Configuration
 

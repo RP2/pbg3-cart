@@ -1,4 +1,5 @@
 import subprocess
+import sys
 import unittest
 from pathlib import Path
 
@@ -15,6 +16,17 @@ class RepositoryHygieneTests(unittest.TestCase):
         )
         symlinks = [line for line in result.stdout.splitlines() if line.startswith("120000 ")]
         self.assertEqual(symlinks, [], "tracked symlinks are not allowed")
+
+    def test_entrypoint_runs(self):
+        root = Path(__file__).resolve().parents[1]
+        result = subprocess.run(
+            [sys.executable, "pbg3.py", "version"],
+            cwd=root,
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        self.assertIn("pbg3", result.stdout)
 
 
 if __name__ == "__main__":
