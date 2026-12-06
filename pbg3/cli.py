@@ -112,7 +112,12 @@ def build_parser() -> argparse.ArgumentParser:
     status_parser = subparsers.add_parser("status", help="show the active session")
     status_parser.add_argument("--json", action="store_true", help="print JSON")
 
-    subparsers.add_parser("stop", help="stop the active session gracefully")
+    stop_parser = subparsers.add_parser("stop", help="stop the active session gracefully")
+    stop_parser.add_argument(
+        "--no-wait",
+        action="store_true",
+        help="send the stop signal and return immediately",
+    )
 
     subparsers.add_parser("version", help="print the pbg3-cart version")
     return parser
@@ -521,6 +526,8 @@ def cmd_stop(args: argparse.Namespace) -> int:
 
     os.kill(state.wrapper_pid, signal.SIGTERM)
     print(f"stop requested for {state.label} (pid {state.wrapper_pid})")
+    if args.no_wait:
+        return 0
     deadline = time.monotonic() + 35
     while time.monotonic() < deadline:
         if not is_pid_alive(state.wrapper_pid):

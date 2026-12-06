@@ -1,5 +1,6 @@
 import io
 import os
+import signal
 import tempfile
 import unittest
 from contextlib import redirect_stdout
@@ -77,6 +78,19 @@ class StatusCommandTests(unittest.TestCase):
                     result = main(["status"])
             self.assertEqual(result, 0)
             self.assertIn("no active session", output.getvalue())
+
+    def test_stop_no_wait_sends_signal_and_returns(self):
+        with tempfile.TemporaryDirectory() as directory:
+            data_dir = Path(directory)
+            write_state(data_dir, make_state(pid=os.getpid()))
+            output = io.StringIO()
+            with patch.dict(os.environ, {"PBG3_DATA": str(data_dir)}), patch(
+                "pbg3.cli.os.kill"
+            ) as kill, redirect_stdout(output):
+                result = main(["stop", "--no-wait"])
+            self.assertEqual(result, 0)
+            kill.assert_any_call(os.getpid(), signal.SIGTERM)
+            self.assertIn("stop requested", output.getvalue())
 
 
 if __name__ == "__main__":

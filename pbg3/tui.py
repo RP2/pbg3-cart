@@ -203,13 +203,11 @@ def run_tui(config_path: Path | None = None) -> int:
             if label:
                 mode = _choose_mode()
                 _start_run(data_dir, label, mode)
-            _pause()
         elif choice == "6":
             _run("status")
             _pause()
         elif choice == "7":
-            _run("stop")
-            _pause()
+            _run("stop", "--no-wait")
         elif choice == "8":
             label = _choose_profile(data_dir)
             if label:
