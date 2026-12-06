@@ -19,7 +19,7 @@ Read `CONTEXT.md`, the ADRs, the spec, and the plan before changing behavior. Gl
 - Run tests with the project environment: `./.venv/bin/python -m unittest discover -s tests -v`.
 - Do not install project dependencies into the system Python. Use `.venv`.
 - Pure logic in `pbg3` must not touch the filesystem, process, network, or clock directly where avoidable.
-- Adapters (`tools`, `flashgbx`, `pokebot`) own OS access. Keep them thin.
+- Adapters (`tools`, `flashgbx`, `bot`, `session`) own OS access. Keep them thin.
 - No async runtime unless a measured need appears.
 - Conventional Commits. One coherent change per commit.
 
@@ -41,9 +41,9 @@ Include:
 
 Do not include save contents or personal paths.
 
-## Private material
+## Public repository
 
-The repository is private until v0.1 and becomes public with its full history. Every tracked file and commit message must be public-safe already; privacy is not a substitute for redaction. Do not commit:
+The repository is intended to be public. Every tracked file and commit message must already be public-safe. Do not commit:
 
 - raw notes, interview transcripts, or opinions about upstream projects
 - filled hardware reports, reader serials, cart labels, save fingerprints, or save hashes
@@ -57,4 +57,4 @@ Behavioral decisions need an ADR when all three hold: hard to reverse, surprisin
 
 ## License
 
-Contributions are GPL-3.0. By contributing you agree to license your work under GPL-3.0.
+Contributions are GPL-3.0-or-later. By contributing you agree to license your work under GPL-3.0-or-later.

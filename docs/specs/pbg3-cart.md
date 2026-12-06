@@ -51,7 +51,7 @@ The user interacts with the CLI and the pokebot window. FlashGBX and pokebot are
 - **Cartridge backend** — wraps FlashGBX, serializes all cartridge I/O, normalizes errors, verifies writes.
 - **Bot runtime** — prepares the bot profile, launches pokebot GUI, owns graceful shutdown.
 - **Sync engine** — watches completed in-game save snapshots, debounces, backs up, writes, verifies, and prunes.- **Shiny watcher** — polls the bot API, detects the handoff, and never auto-stops.
-- **Notifier** — terminal and desktop notifications. Bot audio provides the shiny alert.
+- **Notifier** — terminal output and pokebot's own audio/desktop notification. No webhook.
 - **Store** — XDG configuration, data, backups, locks, and per-cartridge profiles.
 - **Checkpoint plugin** — adds a `SaveAndQuit` bot mode that waits for the overworld, saves in-game, and exits.
 
@@ -144,7 +144,11 @@ A cartridge profile is reused across hunts. Changing the bot mode does not creat
 
 ### CLI surface
 
-The single entry point is `python pbg3.py <command>`. With no command and a TTY, it opens the interactive terminal menu. All commands below use the explicit form.
+The single entry point is `python pbg3.py <command>`. With no command and a TTY, it opens the interactive terminal menu.
+
+Implemented: `doctor`, `init`, `add`, `carts`, `refresh`, `run`, `status`, `stop`, `sync`, `rtc`, `write-test`.
+
+Planned: `save-now`, `backup`, `restore`, `logs`, and checkpoint integration.
 
 ```text
 pbg3 doctor

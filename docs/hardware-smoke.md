@@ -4,76 +4,90 @@ Release gate. Run against a real GBxCart RW and a test cartridge you own. Do not
 
 ## Prerequisites
 
-- Linux test machine with the release binary.
-- GBxCart RW connected; `pbg3 doctor` sees it.
-- Test GBA cartridge you own (or a blank flash cartridge loaded with a ROM you legally own), with a supported English Gen 3 game and a save you can replace.
+- Linux test machine with the project `.venv`.
+- GBxCart RW connected; `python pbg3.py doctor` sees it.
+- Test GBA cartridge you own, with a supported English Gen 3 game and a save you can replace.
 - A second backup of the save, stored outside the test machine.
-- `pbg3 backup` verified before any destructive step.
+- A verified pre-write backup before any destructive step.
 
 ## Test cases
 
 ### 1. Reader and permissions
 
-- Run `pbg3 doctor`.
-- Expected: reader detected, udev/dialout correct, FlashGBX reports the device, no root required.
+- Run `python pbg3.py doctor`.
+- Expected: reader detected, udev permissions correct, FlashGBX and pokebot found.
+- If the FlashGBX GUI is connected, `doctor` warns that the port is in use.
 
-### 2. Cartridge backup
+### 2. Cartridge profile and read path
 
-- Run `pbg3 backup --out before.sav`.
-- Run it again to `before-2.sav`.
-- Expected: identical SHA-256, exit code 0, no cartridge write.
+- Run `python pbg3.py add LABEL` (or `refresh` for an existing profile).
+- Expected: GBA platform, valid boot logo, valid header checksum.
+- Expected: ROM reused from the bot `roms/` folder when present; dumped once only when missing.
+- Expected: 128 KiB save core read; RTC captured when present; save is `131072` or `131088` bytes.
+- Run again. Expected: no second ROM dump.
 
-### 3. ROM dump and cache
+### 3. RTC status
 
-- Pair the cartridge.
-- Expected: ROM dumped, header validated, allowlist checked.
-- Pair again.
-- Expected: cache hit, no second dump, noticeably faster.
+- Run `python pbg3.py rtc --cart LABEL`.
+- Expected: cart RTC and system time reported, with delta.
+- Expected: no write unless `--confirm` is passed.
+- `--confirm` writes the identical save core plus a corrected RTC trailer, then verifies readback.
 
-### 4. Read-only session
+### 4. No-op write proof
 
-- Run `pbg3 run --mode Manual`.
-- Confirm health, fps, bot fraction, profile, unique HTTP port.
-- Stop with Ctrl+C.
-- Expected: graceful stop, cartridge save hash unchanged.
+- Run `python pbg3.py write-test --cart LABEL`.
+- Expected: pre-write backup created and verified; no write.
+- Run with `--confirm`.
+- Expected: identical 128 KiB core restored, no RTC trailer written, readback matches.
+- Expected: this consumes one flash write cycle. Use the sacrificial cartridge.
 
-### 5. In-game save sync
+### 5. Read-only session
 
-- Run a session, perform one in-game save in the emulator.
-- Expected: snapshot detected within ~3 seconds, pre-write backup created, cartridge written, readback hash matches, rolling backups pruned to ten.
-- Verify the save by loading it on hardware or via FlashGBX readback.
+- Run `python pbg3.py run --cart LABEL --mode Manual --smoke`.
+- Expected: bot profile prepared, GUI launched at 1× with video on, HTTP health reached.
+- Expected: no cartridge write.
+- Run `python pbg3.py status` while a full session is active.
+- Stop with `python pbg3.py stop`.
+- Expected: graceful stop, session state removed.
 
-### 6. Checkpoint
+### 6. Session start refresh and state archive
+
+- Stop a session, then change the cartridge save on hardware.
+- Start again.
+- Expected: cartridge wins, stale bot state and save archived, cartridge save imported.
+- Expected: no manual file deletion.
+
+### 7. In-game save sync (pending hardware pass)
+
+- Run a session, perform one in-game save in the emulator, or complete a checkpoint.
+- Expected: snapshot detected after stability, pre-write backup created, core written, readback hash matches.
+- Expected: rolling backups pruned to ten; pre-write backups retained.
+- Expected: `current_state.ss1` and `current_save.sav` are never used as sync input.
+- Expected: safe to disconnect during a hunt; a failed sync keeps the snapshot for retry.
+
+### 8. Checkpoint (pending implementation)
 
 - Run a grind mode that does not save in-game.
-- Stop with `pbg3 stop`.
-- Expected: SaveAndQuit reaches the overworld, saves in-game, snapshot syncs, cartridge contains the progress.
+- Stop with checkpoint.
+- Expected: `SaveAndQuit` reaches the overworld, saves in-game, snapshot syncs, cartridge contains progress.
 - Repeat with a mode that cannot reach the overworld.
-- Expected: timeout abort, cartridge unchanged, state retains progress, report is explicit.
+- Expected: timeout abort, cartridge unchanged, progress remains in the state.
 
-### 7. State mismatch
-
-- Start a session, stop, then change the cartridge save on hardware.
-- Start again.
-- Expected: cartridge wins, stale state archived, cartridge imported, log names the branch.
-
-### 8. Abort paths
+### 9. Abort paths
 
 - Remove the cartridge before a sync write. Expected: abort, cartridge unchanged, recovery paths printed.
 - Corrupt the snapshot file. Expected: verification failure, no write.
 - Fill the backup volume. Expected: refuse to write.
 - Kill the bot process mid-session. Expected: cartridge untouched, state available for resume.
-- Simulate a readback mismatch (temporary test build or modified snapshot). Expected: abort, pre-write backup retained.
+- Simulate a readback mismatch (test build or modified snapshot). Expected: abort, pre-write backup retained.
 
-### 9. Shiny handoff
+### 10. Shiny handoff (partial)
 
-Hardware does not need to produce a real shiny. Use an injected HTTP sequence against the watcher.
+- The bot switches to Manual and enables audio on a shiny. Confirm the GUI stays alive.
+- Perform a manual in-game save. Expected: the save watcher syncs it.
+- Stop without saving. Expected: warning that the cartridge lacks the shiny run.
 
-- Expected: bot stays alive, one notification, no auto-exit.
-- Perform a manual in-game save. Expected: sync, cartridge contains the save.
-- Stop without saving. Expected: warning that the cartridge lacks the shiny; no write.
-
-### 10. Soak
+### 11. Soak
 
 - Run a multi-hour hunt or grind.
 - Expected: bounded RSS, bounded logs, bounded backups, no lost syncs, no spuriously written cartridges.
@@ -97,19 +111,20 @@ Cartridge:
 Game / revision:
 Distro / kernel:
 FlashGBX version:
-uv / Python:
-Bot commit:
+pokebot version:
+Python / venv:
 
 [ ] 1 Reader and permissions
-[ ] 2 Backup
-[ ] 3 ROM dump and cache
-[ ] 4 Read-only session
-[ ] 5 In-game save sync
-[ ] 6 Checkpoint
-[ ] 7 State mismatch
-[ ] 8 Abort paths
-[ ] 9 Shiny handoff
-[ ] 10 Soak
+[ ] 2 Cartridge profile and read path
+[ ] 3 RTC status
+[ ] 4 No-op write proof
+[ ] 5 Read-only session
+[ ] 6 Session start refresh and state archive
+[ ] 7 In-game save sync
+[ ] 8 Checkpoint
+[ ] 9 Abort paths
+[ ] 10 Shiny handoff
+[ ] 11 Soak
 
 Failures:
 Notes:

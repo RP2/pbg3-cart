@@ -1,6 +1,6 @@
 # Publishing
 
-Status: repository stays private until v0.1.
+Status: private until the maintainer flips visibility. Target: public alpha, then v0.1.
 
 Default assumption: every tracked file and commit message is public. Write as if the repository is already public, even while it is private.
 
@@ -8,13 +8,14 @@ Default assumption: every tracked file and commit message is public. Write as if
 
 Publish the project's contract, not the working material. A private repo becomes public with its entire history, so anything committed now is permanent unless history is rewritten.
 
-## Public at v0.1
+## Public material
 
 - `CONTEXT.md`
 - `docs/adr/`
 - `docs/specs/`
 - `docs/plan.md`
 - `docs/hardware-smoke.md` (template and pass/fail summary)
+- `docs/udev.md`
 - `README.md`
 - `CONTRIBUTING.md`
 - `SECURITY.md`
@@ -42,26 +43,38 @@ If any private material was ever committed, do not simply delete it before publi
 
 Never rely on a later commit removing a secret. Assume every committed byte is public.
 
-## v0.1 gate
+## Current alpha gate
 
-v0.1 is the first runnable release, not the finished product:
+Implemented:
 
-- `pbg3 doctor` works on a clean Linux account.
-- Pinned runtime provisioning and rollback work.
-- Read-only cartridge path works: detect, ROM dump/cache, save dump, fingerprint, profile.
-- No cartridge write path is exposed yet.
+- `doctor`, `init`, cart profiles, cached ROM reuse.
+- Read-only cartridge probe with GBA guardrails.
+- Bot profile import, GUI launch, session lock, status, stop.
+- No-op write proof with backup and readback.
+- RTC status and explicit correction.
+- Save watcher, core-only sync, readback verification, rolling backups.
+- Save refresh at session start; stale bot state archived.
 
-Publishing before v0.1 is allowed only if you want collaborators and accept the history rule above.
+Pending:
+
+- Hardware save-sync test on a real cartridge.
+- `SaveAndQuit` checkpoint mode.
+- Shiny notifications and stop-without-save warning.
+- Save fingerprint and multi-cart safety.
+- `backup`, `restore`, and `logs` commands.
+
+Publishing as alpha is acceptable while the pending items are clearly marked. Publishing as v0.1 waits for a completed hardware smoke report and the checkpoint path.
 
 ## Pre-publish checklist
 
 - [ ] `git status` clean; no untracked private files.
-- [ ] `git ls-files` contains no ROMs, saves, states, logs, reports, or secrets.
+- [ ] `git ls-files` contains no ROMs, saves, states, logs, reports, symlinks, or secrets.
 - [ ] `git grep -i` for tokens, webhook URLs, serial numbers, save hashes, home paths.
 - [ ] Secret scan (`gitleaks` or `trufflehog`) on the full history.
 - [ ] ADRs read neutrally: no personal commentary, no upstream politics.
 - [ ] README states status, scope, safety, legal, and license.
 - [ ] Hardware smoke summary is redacted and attached to the release.
-- [ ] `cargo fmt`, `cargo clippy -D warnings`, `cargo test` pass.
-- [ ] Install script and checksums work on a clean machine.
-- [ ] Release notes list pinned component versions and the hardware report.
+- [ ] `./.venv/bin/python -m unittest discover -s tests -v` passes.
+- [ ] CI workflow passes on the target Python versions.
+- [ ] License is consistent across README, CONTRIBUTING, ADR 0008, and `pyproject.toml`.
+- [ ] Release notes list the FlashGBX and pokebot versions tested.
