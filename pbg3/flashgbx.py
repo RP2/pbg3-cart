@@ -10,6 +10,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
 
+from .saves import BOT_SAVE_SIZE, CART_SAVE_SIZE
+
 
 class FlashGBXError(RuntimeError):
     """Raised when a FlashGBX action does not produce the required artifact."""
@@ -44,6 +46,7 @@ class FlashGBXResult:
 
 class FlashGBX:
     READ_ONLY_ACTIONS = frozenset({"info", "backup-rom", "backup-save"})
+    WRITE_ACTIONS = frozenset({"restore-save"})
 
     def __init__(self, executable: Path, data_dir: Path, device: str | None = None):
         self.executable = Path(executable)
@@ -60,12 +63,15 @@ class FlashGBX:
         store_rtc: bool = False,
         expected_size: int | None = None,
         progress: Callable[[int, int | None], None] | None = None,
+        allow_write: bool = False,
     ) -> FlashGBXResult:
         self.config_home.mkdir(parents=True, exist_ok=True)
         self.tmp_dir.mkdir(parents=True, exist_ok=True)
 
-        if action not in self.READ_ONLY_ACTIONS:
-            raise FlashGBXError(f"refusing non-read FlashGBX action: {action}")
+        if action not in self.READ_ONLY_ACTIONS and not (
+            allow_write and action in self.WRITE_ACTIONS
+        ):
+            raise FlashGBXError(f"refusing FlashGBX action: {action}")
 
         command = [
             str(self.executable),
@@ -262,5 +268,33 @@ class FlashGBX:
             raise FlashGBXError(f"save dump failed: {result.summary()}")
         if not result.ok:
             raise FlashGBXError(f"save dump failed: {result.summary()}")
+        return result
+
+    def restore_save(
+        self,
+        path: Path,
+        timeout: int = 240,
+        store_rtc: bool = False,
+    ) -> FlashGBXResult:
+        path = Path(path)
+        if not path.is_file():
+            raise FlashGBXError(f"save file does not exist: {path}")
+        size = path.stat().st_size
+        if size not in (CART_SAVE_SIZE, BOT_SAVE_SIZE):
+            raise FlashGBXError(
+                f"save must be {CART_SAVE_SIZE} or {BOT_SAVE_SIZE} bytes, got {size}"
+            )
+        if size == CART_SAVE_SIZE:
+            store_rtc = False
+        result = self._run(
+            "restore-save",
+            path,
+            timeout=timeout,
+            overwrite=True,
+            store_rtc=store_rtc,
+            allow_write=True,
+        )
+        if not result.ok:
+            raise FlashGBXError(f"save restore failed: {result.summary()}")
         return result
 

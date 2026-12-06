@@ -12,6 +12,7 @@ from .cart import CartError, add_cart, list_profiles
 from .config import ConfigError, detect_flashgbx, detect_pokebot, load_config, write_config
 from .doctor import exit_code, render, run_checks
 from .flashgbx import FlashGBX, FlashGBXError
+from .write_test import WriteTestError, write_test
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -40,6 +41,17 @@ def build_parser() -> argparse.ArgumentParser:
     )
 
     subparsers.add_parser("carts", help="list cartridge profiles")
+
+    write_test_parser = subparsers.add_parser(
+        "write-test",
+        help="back up the cart save and optionally restore the identical core",
+    )
+    write_test_parser.add_argument("--cart", required=True, help="cartridge profile label")
+    write_test_parser.add_argument(
+        "--confirm",
+        action="store_true",
+        help="actually restore the identical core; without this only the backup is made",
+    )
 
     subparsers.add_parser("version", help="print the pbg3-cart version")
     return parser
@@ -161,6 +173,30 @@ def cmd_carts(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_write_test(args: argparse.Namespace) -> int:
+    config = load_config(args.config)
+    if config.flashgbx is None:
+        print("error: FlashGBX not configured; run pbg3 init", file=sys.stderr)
+        return 2
+    backend = FlashGBX(config.flashgbx, config.data_dir)
+    result = write_test(
+        config.data_dir,
+        args.cart,
+        backend,
+        confirm=args.confirm,
+        status=lambda message: print(f"  {message}...", flush=True),
+    )
+    print(f"cart: {result.label}")
+    print(f"pre-write backup: {result.backup_path}")
+    print(f"core sha256: {result.core_sha256}")
+    if result.wrote:
+        print("restored identical core; readback matches")
+    else:
+        print("dry run only; no cartridge write performed")
+        print("re-run with --confirm to perform the identical-core restore")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
 
@@ -177,10 +213,12 @@ def main(argv: list[str] | None = None) -> int:
             return cmd_add(args)
         if args.command == "carts":
             return cmd_carts(args)
+        if args.command == "write-test":
+            return cmd_write_test(args)
     except ConfigError as error:
         print(f"error: {error}", file=sys.stderr)
         return 2
-    except (CartError, FlashGBXError) as error:
+    except (CartError, FlashGBXError, WriteTestError) as error:
         print(f"error: {error}", file=sys.stderr)
         return 1
     except KeyboardInterrupt:

@@ -52,7 +52,7 @@ Dependency direction: CLI and doctor modules depend on thin adapters. Pure save/
 |---|---|---|---|---|
 | S0 | Python package, config, `doctor`, save/hash helpers, tests | none | none | done |
 | S1 | Read-only probe: reuse or dump ROM, read save, parse header, cart profile | read | reader + Emerald | done |
-| S2 | Write proof: backup, restore identical bytes, readback compare | write, no-op | reader + sacrificial Emerald | next |
+| S2 | Write proof: backup, restore identical bytes, readback compare | write, no-op | reader + sacrificial Emerald | in progress |
 | S3 | Import cart save into bot profile, launch GUI bot, health, stop | none | local ROM/save copies | |
 | S4 | Watch `saves/`, verified sync, rolling backups, manual `sync` | write real | reader + sacrificial Emerald | |
 | S5 | `SaveAndQuit` plugin and `stop --checkpoint` | write real | reader + sacrificial Emerald | |

@@ -17,6 +17,8 @@ if action == "backup-rom":
     path.write_bytes(b"R" * 0x200)
 elif action == "backup-save":
     path.write_bytes(b"S" * 0x20010)
+elif action == "restore-save":
+    path.read_bytes()
 elif action == "info":
     print("Cartridge Information:")
 """
@@ -53,6 +55,21 @@ class FlashGBXTests(unittest.TestCase):
             self.backend._run("flash-rom", path, timeout=10)
         with self.assertRaises(FlashGBXError):
             self.backend._run("erase-save", path, timeout=10)
+
+    def test_restore_save_accepts_core_and_rtc_sizes(self):
+        core = self.root / "core.sav"
+        core.write_bytes(b"C" * CART_SAVE_SIZE)
+        self.backend.restore_save(core)
+
+        rtc = self.root / "rtc.sav"
+        rtc.write_bytes(b"R" * BOT_SAVE_SIZE)
+        self.backend.restore_save(rtc, store_rtc=True)
+
+    def test_restore_save_rejects_wrong_size(self):
+        path = self.root / "bad.sav"
+        path.write_bytes(b"x" * 100)
+        with self.assertRaises(FlashGBXError):
+            self.backend.restore_save(path)
 
     def test_missing_artifact_is_an_error(self):
         executable = self.root / "noop"
