@@ -48,7 +48,7 @@ The stable identity of a specific cartridge. Derived from a save fingerprint plu
 
 ## Save fingerprint
 
-A stable value derived from trainer data in the cartridge save (trainer ID, secret ID, trainer name hash, game code). Used to distinguish cartridges and detect a new game. Not a security mechanism.
+A stable hash derived from trainer data in the active Gen 3 save block: game code, trainer ID, secret ID, and the raw trainer-name bytes. Used to distinguish same-game cartridges and detect a new game. Stored in the cartridge profile; checked on `add`, `refresh`/`run`, and every sync. Not a security mechanism.
 
 ## Cartridge profile
 

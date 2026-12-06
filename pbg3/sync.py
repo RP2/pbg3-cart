@@ -12,6 +12,7 @@ from threading import Event, Thread
 from typing import Callable, Protocol
 
 from .cart import load_profile, profile_dir, write_profile
+from .save_identity import SaveIdentityError, save_fingerprint
 from .saves import (
     BOT_SAVE_SIZE,
     CART_SAVE_SIZE,
@@ -132,6 +133,27 @@ def sync_snapshot(
 
     data = stable_snapshot(snapshot, stable_seconds=stable_seconds)
     core, core_sha256 = _snapshot_core(data, snapshot)
+
+    fingerprint = profile.fingerprint
+    if fingerprint is None:
+        stored_path = profile_dir(data_dir, label) / "cart-save.sav"
+        try:
+            stored_core = cart_save_from_backup(stored_path.read_bytes())
+            fingerprint = save_fingerprint(stored_core, profile.game_code)
+        except (OSError, ValueError) as error:
+            raise SyncError(
+                "profile has no save fingerprint; run pbg3 refresh before syncing"
+            ) from error
+        profile = replace(profile, fingerprint=fingerprint)
+    try:
+        snapshot_fingerprint = save_fingerprint(core, profile.game_code)
+    except SaveIdentityError as error:
+        raise SyncError(f"cannot read snapshot save identity: {error}") from error
+    if snapshot_fingerprint != fingerprint:
+        raise SyncError(
+            "snapshot save identity does not match this cartridge profile; refusing to write. "
+            f"Snapshot kept at {snapshot}"
+        )
 
     if core_sha256 == profile.last_synced_sha256:
         return SyncResult(

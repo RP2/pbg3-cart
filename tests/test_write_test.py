@@ -5,6 +5,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from pbg3.cart import CartProfile, set_write_policy, write_profile
+from pbg3.save_identity import save_fingerprint
 from pbg3.saves import sha256_bytes
 from pbg3.write_test import WriteTestError, write_test
 from tests.test_cart import make_info, make_save, make_save_with_rtc
@@ -27,6 +28,7 @@ def make_profile(data_dir: Path, core: bytes, game_code: str = "BPEE", revision:
         save_size=len(make_save_with_rtc()),
         has_rtc=True,
         last_synced_sha256=sha256_bytes(core),
+        fingerprint=save_fingerprint(core, game_code),
         writable=True,
     )
     write_profile(profile, data_dir)

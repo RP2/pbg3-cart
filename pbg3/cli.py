@@ -249,6 +249,8 @@ def cmd_add(args: argparse.Namespace) -> int:
     print(f"  save:    {profile.save_sha256} ({profile.save_size} bytes)")
     print(f"  RTC:     {'captured' if profile.has_rtc else 'not present'}")
     print(f"  writes:  {'allowed' if profile.writable else 'read-only'}")
+    if profile.fingerprint:
+        print(f"  save id: {profile.fingerprint[:16]}")
     return 0
 
 
@@ -274,9 +276,10 @@ def cmd_carts(args: argparse.Namespace) -> int:
     for profile in profiles:
         game = profile.game_name or profile.game_title
         policy = "writable" if profile.writable else "read-only"
+        ident = f" id={profile.fingerprint[:10]}" if profile.fingerprint else ""
         print(
             f"{profile.label:<16} {profile.game_code}  {game}  "
-            f"rom={profile.rom_sha1[:12]} ({profile.rom_source})  [{policy}]"
+            f"rom={profile.rom_sha1[:12]} ({profile.rom_source})  [{policy}]{ident}"
         )
     return 0
 
@@ -532,6 +535,8 @@ def cmd_refresh(args: argparse.Namespace) -> int:
     print(f"  save:  {profile.save_sha256} ({profile.save_size} bytes)")
     print(f"  RTC:   {'captured' if profile.has_rtc else 'not present'}")
     print(f"  writes:{' allowed' if profile.writable else ' read-only'}")
+    if profile.fingerprint:
+        print(f"  save id: {profile.fingerprint[:16]}")
     return 0
 
 

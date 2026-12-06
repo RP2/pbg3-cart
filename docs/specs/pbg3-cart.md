@@ -74,13 +74,21 @@ The user interacts with the CLI and the pokebot window. FlashGBX and pokebot are
 - pokebot resolves `profiles/` and `roms/` relative to its own directory.
 - The HTTP server is disabled by default. Enable it per profile with a free port.
 
+### Save identity
+
+- Parse the active Gen 3 save block by section footer IDs, not physical order.
+- Fingerprint the game code, trainer ID, secret ID, and raw trainer-name bytes.
+- Store only a hash in the cartridge profile; no raw trainer data in logs.
+- `add` writes the fingerprint. `refresh`/`run` verify it before importing. `sync` verifies every snapshot before writing.
+- A mismatch refuses the operation. A new game on the same cartridge needs a new label; a same-game cartridge under the wrong label is refused.
+
 ### Session lifecycle
 
 1. Acquire the session lock. Refuse a second cart-backed session.
 2. Detect the cartridge and read its header.
 3. Resolve the ROM: reuse a ROM in the bot's `roms/` folder that matches the cartridge game code and revision. Dump, validate, and store a ROM only when no match exists. The cartridge ROM is never written.
 4. Read the cartridge save. Refuse new or blank saves until the user has created a save on hardware.
-5. Derive the save fingerprint and resolve the cartridge profile. On fingerprint mismatch, refuse and ask for a relabel.
+5. Derive the save fingerprint and resolve the cartridge profile. On fingerprint mismatch, refuse and ask for a relabel. A new game on the same cart requires a new label.
 6. Reconcile the cartridge save with the last synced hash.
 7. Prepare a bot profile, unique HTTP port, and per-cartridge configuration.
 8. Start the bot GUI using the selected initial mode. Manual starts at 1× with video on; hunt modes start at speed 0 with video off. Audio stays on. Wait for HTTP health; attach the watcher.
@@ -100,7 +108,7 @@ The user interacts with the CLI and the pokebot window. FlashGBX and pokebot are
 
 When the cartridge wins, archive the existing `current_state.ss1` and `current_save.sav` to dated paths before writing the cartridge save into the bot profile. A state archive is never deleted automatically. Existing `saves/` snapshots are left alone. The session report names the branch and archive paths.
 
-A cartridge profile is reused across hunts. Changing the bot mode does not create a new profile. The GUI mode selector remains available, and `--mode` only sets the initial mode. A new game on the same cartridge changes the save fingerprint and requires a relabel; it does not silently reuse the old profile.
+A cartridge profile is reused across hunts. Changing the bot mode does not create a new profile. The GUI mode selector remains available, and `--mode` only sets the initial mode. A new game on the same cartridge changes the save fingerprint and requires a new label; it does not silently reuse the old profile. A different cartridge of the same game has a different fingerprint and is refused under the wrong label.
 
 ### Save sync
 

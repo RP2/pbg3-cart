@@ -18,6 +18,7 @@ from pbg3.sync import (
     sync_snapshot,
 )
 from tests.test_cart import make_save
+from tests.save_factory import make_core
 from tests.test_write_test import make_profile
 from datetime import datetime
 
@@ -93,7 +94,7 @@ class SyncSnapshotTests(unittest.TestCase):
                 make_cart_save(old_core)
             )
 
-            new_core = bytes((byte + 1) & 0xFF for byte in old_core)
+            new_core = make_core(save_index=2)
             snapshot = root / "snapshot.sav"
             snapshot.write_bytes(make_cart_save(new_core, 0x22))
             backend = FakeSyncBackend(make_cart_save(old_core))
@@ -140,9 +141,9 @@ class SyncSnapshotTests(unittest.TestCase):
             data_dir = root / "data"
             old_core = make_save()
             make_profile(data_dir, old_core)
-            changed_core = bytes((byte ^ 0xFF) for byte in old_core)
+            changed_core = make_core(trainer_id=60000)
             snapshot = root / "snapshot.sav"
-            snapshot.write_bytes(make_cart_save(bytes((byte + 1) & 0xFF for byte in old_core)))
+            snapshot.write_bytes(make_cart_save(make_core(save_index=2)))
             backend = FakeSyncBackend(make_cart_save(changed_core))
 
             with self.assertRaises(SyncError):
@@ -159,7 +160,7 @@ class SyncSnapshotTests(unittest.TestCase):
             (data_dir / "carts" / "emerald" / "cart-save.sav").write_bytes(
                 make_cart_save(old_core)
             )
-            new_core = bytes((byte + 1) & 0xFF for byte in old_core)
+            new_core = make_core(save_index=2)
             snapshot = root / "snapshot.sav"
             snapshot.write_bytes(make_cart_save(new_core))
             backend = FakeSyncBackend(make_cart_save(old_core), corrupt_readback=True)
@@ -196,9 +197,27 @@ class SyncSnapshotTests(unittest.TestCase):
             (data_dir / "carts" / "emerald" / "cart-save.sav").write_bytes(
                 make_cart_save(old_core)
             )
-            new_core = bytes((byte + 1) & 0xFF for byte in old_core)
+            new_core = make_core(save_index=2)
             snapshot = root / "snapshot.sav"
             snapshot.write_bytes(make_cart_save(new_core))
+            backend = FakeSyncBackend(make_cart_save(old_core))
+
+            with self.assertRaises(SyncError):
+                sync_snapshot(data_dir, "emerald", backend, snapshot, stable_seconds=0.05)
+            self.assertEqual(backend.restore_calls, 0)
+
+    def test_snapshot_identity_mismatch_is_refused(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            data_dir = root / "data"
+            old_core = make_save()
+            make_profile(data_dir, old_core)
+            (data_dir / "carts" / "emerald" / "cart-save.sav").write_bytes(
+                make_cart_save(old_core)
+            )
+            other_core = make_core(trainer_id=60000)
+            snapshot = root / "snapshot.sav"
+            snapshot.write_bytes(make_cart_save(other_core))
             backend = FakeSyncBackend(make_cart_save(old_core))
 
             with self.assertRaises(SyncError):

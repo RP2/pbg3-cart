@@ -58,13 +58,14 @@ Implemented:
 - `SaveAndQuit` checkpoint verified on hardware from the overworld.
 - Cold-boot title/main-menu loading added; hardware retest pending.
 - One shiny notification per new entry; stop-without-save warning.
+- Save fingerprint from trainer data; same-game/new-game refusal.
 - Save refresh at session start; stale bot state archived.
 
 Pending:
 
 - Full hardware smoke: abort paths, removal, soak.
+- Same-game second-cart hardware test.
 - Cold-boot checkpoint retest.
-- Save fingerprint and multi-cart safety.
 - `backup`, `restore`, and `logs` commands.
 
 Publishing as alpha is acceptable while the pending items are clearly marked. Publishing as v0.1 waits for a completed hardware smoke report and the cold-boot checkpoint retest.

@@ -25,6 +25,7 @@ Release gate. Run against a real GBxCart RW and a test cartridge you own. Do not
 - Expected: GBA platform, valid boot logo, valid header checksum.
 - Expected: ROM reused from the bot `roms/` folder when present; dumped once only when missing.
 - Expected: 128 KiB save core read; RTC captured when present; save is `131072` or `131088` bytes.
+- Expected: save fingerprint stored; a different same-game cartridge or a new game under the same label is refused.
 - Run again. Expected: no second ROM dump.
 
 ### 3. RTC status

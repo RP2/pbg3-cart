@@ -12,12 +12,14 @@ from pbg3.cart import (
     parse_flashgbx_info,
     refresh_profile_from_cart,
 )
+from pbg3.save_identity import save_fingerprint
 from pbg3.saves import BOT_SAVE_SIZE, CART_SAVE_SIZE, sha256_bytes
+from tests.save_factory import make_core
 from tests.test_rom import make_rom
 
 
 def make_save() -> bytes:
-    return b"\x00\x01\x02\x03" * (CART_SAVE_SIZE // 4)
+    return make_core()
 
 
 def make_save_with_rtc() -> bytes:
@@ -128,6 +130,7 @@ class CartProfileTests(unittest.TestCase):
             self.assertEqual(profile.save_size, CART_SAVE_SIZE)
             self.assertFalse(profile.has_rtc)
             self.assertTrue(profile.writable)
+            self.assertEqual(profile.fingerprint, save_fingerprint(make_save(), "BPEE"))
             self.assertTrue((roms / profile.rom_file).is_file())
             self.assertTrue((root / "data" / "carts" / "emerald" / "cart-save.sav").is_file())
             self.assertEqual(load_profile(root / "data", "emerald"), profile)
@@ -248,7 +251,7 @@ class RefreshTests(unittest.TestCase):
             backend = FakeBackend(make_rom(), make_save_with_rtc())
             add_cart(root / "data", root / "roms", "emerald", backend)
 
-            new_core = bytes((byte + 1) & 0xFF for byte in make_save())
+            new_core = make_core(save_index=2)
             new_save = new_core + b"\xbb" * 16
             backend.save = new_save
             updated = refresh_profile_from_cart(root / "data", "emerald", backend)
@@ -259,6 +262,16 @@ class RefreshTests(unittest.TestCase):
                 (root / "data" / "carts" / "emerald" / "cart-save.sav").read_bytes(),
                 new_save,
             )
+
+    def test_refresh_refuses_new_game_identity(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            backend = FakeBackend(make_rom(), make_save_with_rtc())
+            add_cart(root / "data", root / "roms", "emerald", backend)
+            backend.save = make_core(trainer_id=60000) + b"\xbb" * 16
+
+            with self.assertRaises(CartError):
+                refresh_profile_from_cart(root / "data", "emerald", backend)
 
     def test_refresh_refuses_wrong_game(self):
         with tempfile.TemporaryDirectory() as directory:

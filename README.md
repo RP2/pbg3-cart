@@ -1,6 +1,6 @@
 # pbg3-cart
 
-Status: alpha. The read path, no-op write proof, bot launch, RTC correction, live stats, shiny save sync, checkpoint save, and stop-without-save warning are implemented. Multi-cart fingerprinting is still pending.
+Status: alpha. The read path, no-op write proof, bot launch, RTC correction, live stats, shiny save sync, checkpoint save, stop-without-save warning, and save fingerprint are implemented. Full hardware smoke and backup/restore/logs remain.
 
 An unofficial Linux CLI for running [pokebot-gen3](https://github.com/40Cakes/pokebot-gen3) against a physical Game Boy Advance cartridge through a [GBxCart RW](https://www.gbxcart.com/) and [FlashGBX](https://github.com/Lesserkuma/FlashGBX).
 
@@ -63,6 +63,7 @@ Supported Gen 3 Pokémon profiles are write-enabled by default. Every write stil
 - Live terminal stats every 5s and a `[SHINY]` summary with the completed phase count.
 - One shiny notification per new entry; old entries are not replayed.
 - Stop-without-save warning when the latest synced save predates the shiny.
+- Stable save fingerprint from trainer ID, secret ID, and trainer name; wrong same-game carts and new games are refused.
 - `stats` command for the current phase and recent shiny entries.
 - Real shiny save sync verified on the sacrificial cartridge, with pre-write backup and readback.
 - `SaveAndQuit` checkpoint and `stop --checkpoint` verified on hardware. The mode is also available in the pokebot GUI dropdown. Cold-boot load handling was added and needs a retest.
@@ -71,7 +72,7 @@ Supported Gen 3 Pokémon profiles are write-enabled by default. Every write stil
 Pending:
 
 - Full hardware smoke: abort paths, removal, and soak.
-- Save fingerprint and multi-cart safety.
+- Same-game second-cart hardware test.
 - `backup`, `restore`, and `logs` commands.
 
 ## Safety model

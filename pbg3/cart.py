@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Callable, Protocol
 
 from .rom import HEADER_MIN_SIZE, RomHeader, RomHeaderError, SUPPORTED_GAMES, parse_rom_header
+from .save_identity import SaveIdentityError, save_fingerprint
 from .saves import (
     BOT_SAVE_SIZE,
     CART_SAVE_SIZE,
@@ -70,6 +71,7 @@ class CartProfile:
     save_size: int
     has_rtc: bool
     last_synced_sha256: str
+    fingerprint: str | None = None
     writable: bool = False
     schema: int = 1
 
@@ -95,6 +97,7 @@ class CartProfile:
                 save_size=int(data["save_size"]),
                 has_rtc=bool(data.get("has_rtc", False)),
                 last_synced_sha256=str(data["last_synced_sha256"]),
+                fingerprint=data.get("fingerprint"),
                 writable=bool(data.get("writable", False)),
                 schema=int(data.get("schema", 1)),
             )
@@ -351,6 +354,31 @@ def refresh_profile_from_cart(
     if _is_blank_save(cart_data):
         raise CartError("cartridge save is blank; create a save on hardware first")
 
+    try:
+        fingerprint = save_fingerprint(cart_data, profile.game_code)
+    except SaveIdentityError as error:
+        raise CartError(f"cannot read cartridge save identity: {error}") from error
+
+    if profile.fingerprint is None:
+        stored_path = profile_dir(data_dir, label) / "cart-save.sav"
+        try:
+            stored_core = cart_save_from_backup(stored_path.read_bytes())
+            stored_fingerprint = save_fingerprint(stored_core, profile.game_code)
+        except (OSError, ValueError) as error:
+            raise CartError(
+                "profile has no fingerprint and no valid stored save; re-add the cartridge"
+            ) from error
+        if stored_fingerprint != fingerprint:
+            raise CartError(
+                "save identity mismatch: this is a different cartridge or a new game. "
+                "Refuse. Create a new label for this save."
+            )
+    elif profile.fingerprint != fingerprint:
+        raise CartError(
+            "save identity mismatch: this is a different cartridge or a new game. "
+            "Refuse. Create a new label for this save."
+        )
+
     core_sha256 = sha256_bytes(cart_data)
     updated = replace(
         profile,
@@ -358,6 +386,7 @@ def refresh_profile_from_cart(
         save_size=len(save_data),
         has_rtc=rtc_trailer_from_backup(save_data) is not None,
         last_synced_sha256=core_sha256,
+        fingerprint=fingerprint,
     )
     (profile_dir(data_dir, label) / "cart-save.sav").write_bytes(save_data)
     write_profile(updated, data_dir)
@@ -408,6 +437,12 @@ def add_cart(
         cart_data = cart_save_from_backup(save_data)
         if _is_blank_save(cart_data):
             raise CartError("cartridge save is blank; create a save on hardware first")
+
+        try:
+            fingerprint = save_fingerprint(cart_data, cart_info.game_code)
+        except SaveIdentityError as error:
+            raise CartError(f"cannot read cartridge save identity: {error}") from error
+
         save_sha256 = sha256_bytes(cart_data)
         has_rtc = rtc_trailer_from_backup(save_data) is not None
 
@@ -470,6 +505,7 @@ def add_cart(
                 save_size=len(save_data),
                 has_rtc=has_rtc,
                 last_synced_sha256=save_sha256,
+                fingerprint=fingerprint,
                 writable=rom_header.is_supported,
             )
             write_profile(profile, data_dir)
