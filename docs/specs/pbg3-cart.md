@@ -94,7 +94,7 @@ The user interacts with the CLI and the pokebot window. FlashGBX and pokebot are
 | Changed | Missing | Import cartridge save. |
 | No save | Any | Refuse. Require a hardware-created save. |
 
-A state archive is never deleted automatically. It is moved to a dated archive and reported.
+When the cartridge wins, archive the existing `current_state.ss1` and `current_save.sav` to dated paths before writing the cartridge save into the bot profile. A state archive is never deleted automatically. Existing `saves/` snapshots are left alone. The session report names the branch and archive paths.
 
 ### Save sync
 

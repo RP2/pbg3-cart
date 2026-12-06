@@ -111,6 +111,7 @@ Acceptance:
 Deliverables:
 
 - Import cart save into a pokebot profile; append the 16-byte trailer.
+- On cart-wins, archive `current_state.ss1` and `current_save.sav`, then import the cart save. No manual deletion.
 - Generate profile metadata, HTTP config with a free port, and ROM placement.
 - Launch pokebot GUI at speed 0 with video off and audio on.
 - HTTP health, `status`, graceful stop.
