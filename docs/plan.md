@@ -1,6 +1,6 @@
 # pbg3-cart — v1 Plan
 
-Status: S0 complete. S1 next.
+Status: S1 complete. S2 write proof in progress.
 
 ## Goal
 
@@ -98,15 +98,16 @@ Acceptance:
 
 Deliverables:
 
-- Pre-write backup.
-- Restore the exact save bytes read in S1.
+- Pre-write backup, verified against the profile's core hash.
+- Restore the exact save core read in S1. Core only; no RTC write.
 - Read back and compare hashes.
 - Abort and report on any mismatch.
+- `pbg3 write-test --cart LABEL` is a dry run; `--confirm` performs the restore.
 
 Acceptance:
 
-- Cartridge is byte-identical after the no-op restore.
-- Injected failure leaves the cartridge unchanged.
+- Cartridge core is byte-identical after the no-op restore.
+- Injected failure leaves the backup intact.
 - Backup path is printed.
 
 ### S3 — Bot profile and launch
