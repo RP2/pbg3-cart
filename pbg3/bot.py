@@ -179,6 +179,33 @@ def launch_bot(
     return BotRun(process=process, profile=bot_profile, log_path=log_path)
 
 
+def fetch_emulator(port: int, timeout: float = 2.0) -> dict | None:
+    try:
+        with urllib.request.urlopen(
+            f"http://127.0.0.1:{port}/emulator", timeout=timeout
+        ) as response:
+            data = json.loads(response.read().decode("utf-8"))
+        return data if isinstance(data, dict) else None
+    except (urllib.error.URLError, TimeoutError, json.JSONDecodeError, OSError):
+        return None
+
+
+def wait_for_fps(port: int, initial: dict, timeout: float = 3.0) -> dict:
+    """Return emulator data after pokebot has published a real FPS sample."""
+    data = initial
+    if data.get("current_fps"):
+        return data
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        time.sleep(0.2)
+        latest = fetch_emulator(port)
+        if latest is not None:
+            data = latest
+        if data.get("current_fps"):
+            return data
+    return data
+
+
 def wait_for_http(bot_run: BotRun, timeout: int = 90) -> dict:
     deadline = time.monotonic() + timeout
     last_error: str | None = None

@@ -14,6 +14,7 @@ from pbg3.bot import (
     launch_settings,
     prepare_bot_profile,
     stop_bot,
+    wait_for_fps,
     wait_for_http,
 )
 from pbg3.cart import load_profile
@@ -108,6 +109,34 @@ class LaunchSettingsTests(unittest.TestCase):
 
 
 class HttpHealthTests(unittest.TestCase):
+    def test_wait_for_fps_waits_for_real_sample(self):
+        class Handler(BaseHTTPRequestHandler):
+            count = 0
+
+            def do_GET(self):
+                Handler.count += 1
+                fps = 60 if Handler.count > 1 else 0
+                body = json.dumps({"bot_mode": "Manual", "current_fps": fps}).encode()
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def log_message(self, *args):
+                pass
+
+        server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            data = wait_for_fps(server.server_address[1], {"current_fps": 0}, timeout=2)
+            self.assertEqual(data["current_fps"], 60)
+        finally:
+            server.shutdown()
+            server.server_close()
+            thread.join(timeout=2)
+
     def test_wait_for_http_reads_emulator(self):
         class Handler(BaseHTTPRequestHandler):
             def do_GET(self):

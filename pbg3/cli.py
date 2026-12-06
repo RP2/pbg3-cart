@@ -16,7 +16,15 @@ from datetime import datetime
 from pathlib import Path
 
 from . import __version__
-from .bot import BotError, launch_bot, launch_settings, prepare_bot_profile, stop_bot, wait_for_http
+from .bot import (
+    BotError,
+    launch_bot,
+    launch_settings,
+    prepare_bot_profile,
+    stop_bot,
+    wait_for_fps,
+    wait_for_http,
+)
 from .cart import (
     CartError,
     add_cart,
@@ -383,6 +391,7 @@ def cmd_run(args: argparse.Namespace) -> int:
         signal.signal(signal.SIGINT, request_stop)
 
         data = wait_for_http(bot_run)
+        data = wait_for_fps(bot_profile.http_port, data)
         game = data.get("game", {}) if isinstance(data.get("game"), dict) else {}
         print(f"mode: {data.get('bot_mode')}")
         print(f"fps: {data.get('current_fps')}")
@@ -521,9 +530,11 @@ def cmd_status(args: argparse.Namespace) -> int:
         print(f"HTTP: http://127.0.0.1:{state.http_port}/emulator")
     if emulator:
         game = emulator.get("game", {}) if isinstance(emulator.get("game"), dict) else {}
+        fps = emulator.get("current_fps")
+        fps_text = str(fps) if fps else "warming up"
         print(
             f"bot: {emulator.get('bot_mode')} "
-            f"fps={emulator.get('current_fps')} game={game.get('name')}"
+            f"fps={fps_text} game={game.get('name')}"
         )
     elif error:
         print(f"bot: not responding ({error})")
