@@ -79,7 +79,7 @@ The user interacts with the CLI and the pokebot window. FlashGBX and pokebot are
 5. Derive the save fingerprint and resolve the cartridge profile. On fingerprint mismatch, refuse and ask for a relabel.
 6. Reconcile the cartridge save with the last synced hash.
 7. Prepare a bot profile, unique HTTP port, and per-cartridge configuration.
-8. Start the bot GUI at speed 0 with video off and audio on; wait for HTTP health; attach the watcher.
+8. Start the bot GUI at speed 0 with video off and audio on, using the selected initial mode (default Manual); wait for HTTP health; attach the watcher.
 9. Run until explicit stop, signal, or fatal error.
 10. On stop, optionally run the `SaveAndQuit` checkpoint, wait for the in-game save snapshot, sync it, verify, and report.
 11. Release the lock and leave the cartridge in a verified state.
@@ -95,6 +95,8 @@ The user interacts with the CLI and the pokebot window. FlashGBX and pokebot are
 | No save | Any | Refuse. Require a hardware-created save. |
 
 When the cartridge wins, archive the existing `current_state.ss1` and `current_save.sav` to dated paths before writing the cartridge save into the bot profile. A state archive is never deleted automatically. Existing `saves/` snapshots are left alone. The session report names the branch and archive paths.
+
+A cartridge profile is reused across hunts. Changing the bot mode does not create a new profile. The GUI mode selector remains available, and `--mode` only sets the initial mode. A new game on the same cartridge changes the save fingerprint and requires a relabel; it does not silently reuse the old profile.
 
 ### Save sync
 

@@ -46,6 +46,14 @@ The per-cartridge state kept by this project: label, fingerprint, cached ROM ref
 
 pokebot's own profile directory. Contains `metadata.yml`, `current_save.sav`, `current_state.ss1`, per-profile configuration, and timestamped save snapshots.
 
+## Bot mode
+
+A pokebot automation mode selected at session start or in the GUI. It is not tied to the cartridge profile. Changing modes does not create a new cartridge or bot profile.
+
+## Hunt
+
+A session or phase targeting a specific Pokémon or objective, implemented by a bot mode. Multiple hunts can reuse the same bot profile and cartridge profile.
+
 ## Checkpoint
 
 An in-game save performed on request so that progress leaves the emulator save state and enters the cartridge save. Implemented by a bundled `SaveAndQuit` bot mode. A checkpoint is not an emulator save state.
