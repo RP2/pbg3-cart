@@ -16,22 +16,22 @@ class SaveAndQuitMode(BotMode):
         return "SaveAndQuit"
 
     def run(self) -> Generator:
-        # A fresh bot profile can cold boot to the title screen. Load the save
-        # before attempting an in-game save, but never press buttons in battle
-        # or an unrelated menu.
+        # A cold boot starts at the copyright/intro/title sequence, all of which
+        # map to TITLE_SCREEN. Press A long enough to skip the intro and reach
+        # the main menu; do not give up after a few frames.
         title_presses = 0
         menu_presses = 0
         while get_game_state() is not GameState.OVERWORLD:
             state = get_game_state()
             if state is GameState.TITLE_SCREEN:
-                if title_presses >= 10:
+                if title_presses >= 3600:
                     raise BotModeError(
-                        "Could not pass the title screen to load the save for a checkpoint."
+                        "Could not pass the intro/title screen to load the save for a checkpoint."
                     )
                 context.emulator.press_button("A")
                 title_presses += 1
             elif state is GameState.MAIN_MENU:
-                if menu_presses >= 3:
+                if menu_presses >= 900:
                     raise BotModeError(
                         "Could not load the save from the main menu for a checkpoint."
                     )
