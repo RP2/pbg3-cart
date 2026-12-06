@@ -41,7 +41,7 @@ from .write_test import WriteTestError, write_test
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="pbg3", description="Safe cartridge-backed pokebot sessions.")
     parser.add_argument("--config", type=Path, help="config file (default: XDG config path)")
-    subparsers = parser.add_subparsers(dest="command", required=True)
+    subparsers = parser.add_subparsers(dest="command")
 
     subparsers.add_parser("doctor", help="check tools, reader access, and the workstation")
 
@@ -532,7 +532,16 @@ def cmd_stop(args: argparse.Namespace) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    args = build_parser().parse_args(argv)
+    parser = build_parser()
+    args = parser.parse_args(argv)
+
+    if args.command is None:
+        if sys.stdin.isatty() and sys.stdout.isatty():
+            from .tui import run_tui
+
+            return run_tui(args.config)
+        parser.print_help()
+        return 2
 
     if args.command == "version":
         print(f"pbg3 {__version__}")

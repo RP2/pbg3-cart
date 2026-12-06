@@ -10,6 +10,14 @@ Insert the cartridge, run one command, let the bot hunt or grind at emulator spe
 
 ```bash
 source .venv/bin/activate
+python pbg3.py
+```
+
+That opens the interactive menu: doctor, carts, add/refresh, run, status, stop, sync, RTC, and the write test.
+
+The same commands are available non-interactively:
+
+```bash
 python pbg3.py doctor
 python pbg3.py carts
 python pbg3.py run --cart emerald --mode "Starters"

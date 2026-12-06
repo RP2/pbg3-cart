@@ -143,7 +143,7 @@ A cartridge profile is reused across hunts. Changing the bot mode does not creat
 
 ### CLI surface
 
-The single entry point is `python pbg3.py <command>`. All commands below use that form.
+The single entry point is `python pbg3.py <command>`. With no command and a TTY, it opens the interactive terminal menu. All commands below use the explicit form.
 
 ```text
 pbg3 doctor

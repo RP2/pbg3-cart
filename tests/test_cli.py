@@ -89,6 +89,15 @@ class CliTests(unittest.TestCase):
         self.assertEqual(result, 130)
         self.assertIn("cartridge untouched", error.getvalue())
 
+    def test_no_command_without_tty_prints_help(self):
+        output = io.StringIO()
+        with patch("sys.stdin.isatty", return_value=False), patch(
+            "sys.stdout.isatty", return_value=False
+        ), redirect_stdout(output):
+            result = main([])
+        self.assertEqual(result, 2)
+        self.assertIn("usage:", output.getvalue())
+
 
 class DoctorTests(unittest.TestCase):
     def test_missing_tools_are_failures(self):

@@ -204,11 +204,12 @@ Acceptance:
 
 ## Session control
 
+- `python pbg3.py` with no command opens the interactive terminal menu.
 - `pbg3 run` acquires an exclusive lock and writes `run/session.json`.
 - `pbg3 status` reads the session state and pings the bot HTTP endpoint if available.
 - `pbg3 stop` sends SIGTERM to the run process; the run process terminates the bot gracefully, stops the sync watcher, and releases the lock.
 - All cart-touching commands acquire the same lock and refuse if a session is active.
-- Single entry point: `python pbg3.py <command>`.
+- Single entry point: `python pbg3.py <command>`; no command opens the menu.
 
 ## Risks
 
