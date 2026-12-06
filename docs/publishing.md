@@ -56,7 +56,7 @@ Implemented:
 - Save watcher, core-only sync, readback verification, rolling backups.
 - Real shiny save sync on the sacrificial cartridge.
 - `SaveAndQuit` checkpoint verified on hardware from the overworld.
-- Cold-boot title/main-menu loading added; hardware retest pending.
+- Cold-boot checkpoint verified through the intro/title.
 - One shiny notification per new entry; stop-without-save warning.
 - Save fingerprint from trainer data; same-game/new-game refusal.
 - `backup`, `restore`, and `logs` commands.

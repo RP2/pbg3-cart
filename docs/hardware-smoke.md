@@ -75,7 +75,7 @@ Release gate. Run against a real GBxCart RW and a test cartridge you own. Do not
 - Expected: `current_state.ss1` and `current_save.sav` are never used as sync input.
 - Expected: safe to disconnect during a hunt; a failed sync keeps the snapshot for retry.
 
-### 9. Checkpoint (core checkpoint passed; cold boot retest pending)
+### 9. Checkpoint (core and cold boot passed)
 
 - Run a grind mode that does not save in-game, or start from a cold boot.
 - Stop with checkpoint.

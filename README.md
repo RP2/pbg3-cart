@@ -69,7 +69,7 @@ Supported Gen 3 Pokémon profiles are write-enabled by default. Every write stil
 - `stats` command for the current phase and recent shiny entries.
 - `backup`, `restore`, and `logs` commands. Restore requires `--confirm`, a matching fingerprint, a pre-write backup, and readback.
 - Real shiny save sync verified on the sacrificial cartridge, with pre-write backup and readback.
-- `SaveAndQuit` checkpoint and `stop --checkpoint` verified on hardware. The mode is also available in the pokebot GUI dropdown. Cold-boot load handling was added and needs a retest.
+- `SaveAndQuit` checkpoint and `stop --checkpoint` verified on hardware, including cold boot through the intro/title. The mode is also available in the pokebot GUI dropdown.
 - Automatic cart refresh at `run` start; stale bot state is archived.
 
 Pending:

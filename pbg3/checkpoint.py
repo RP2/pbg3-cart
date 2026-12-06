@@ -48,6 +48,7 @@ def wait_for_checkpoint(
     data_dir = Path(data_dir)
     saves_dir = Path(saves_dir)
     deadline = time.monotonic() + timeout
+    announced = False
     report("waiting for checkpoint save")
     while time.monotonic() < deadline:
         candidates = []
@@ -57,6 +58,10 @@ def wait_for_checkpoint(
                 for path in saves_dir.glob("*.sav")
                 if path.is_file() and path.name not in before
             ]
+        if candidates:
+            if not announced:
+                report("checkpoint save detected; waiting for verified sync")
+                announced = True
         for candidate in sorted(
             candidates, key=lambda path: path.stat().st_mtime_ns, reverse=True
         ):
