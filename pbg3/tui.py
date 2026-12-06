@@ -68,6 +68,39 @@ def _choose_profile(data_dir: Path) -> str | None:
     return choice
 
 
+def _choose_mode() -> str:
+    modes = [
+        ("Manual", "start idle; choose a mode in the pokebot GUI"),
+        ("Starters", "starter shiny hunt"),
+        ("Static Soft Resets", "legendary/static soft resets"),
+        ("Static Run Away", "static encounters, run away"),
+        ("Static Gift Resets", "gift/static resets"),
+        ("Level Grind", "level grinding"),
+        ("EV Train", "EV training"),
+        ("Sweet Scent", "wild encounters via Sweet Scent"),
+        ("Fishing", "fishing encounters"),
+        ("Custom...", "type an exact pokebot mode name"),
+    ]
+    print("Initial bot mode (you can change it later in the pokebot GUI):")
+    for index, (name, description) in enumerate(modes, start=1):
+        print(f"  {index:2}) {name:<22} {description}")
+    while True:
+        choice = input("Mode [1 = Manual]: ").strip()
+        if not choice:
+            return "Manual"
+        if choice.isdigit():
+            index = int(choice) - 1
+            if 0 <= index < len(modes):
+                name = modes[index][0]
+                if name == "Custom...":
+                    custom = input("Exact pokebot mode name: ").strip()
+                    return custom or "Manual"
+                return name
+            print("Invalid mode number.")
+            continue
+        return choice
+
+
 def _start_run(data_dir: Path, label: str, mode: str) -> None:
     state = read_state(data_dir)
     if state is not None and is_pid_alive(state.wrapper_pid):
@@ -168,7 +201,7 @@ def run_tui(config_path: Path | None = None) -> int:
         elif choice == "5":
             label = _choose_profile(data_dir)
             if label:
-                mode = input("Initial bot mode [Manual]: ").strip() or "Manual"
+                mode = _choose_mode()
                 _start_run(data_dir, label, mode)
             _pause()
         elif choice == "6":
