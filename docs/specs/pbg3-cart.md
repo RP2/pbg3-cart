@@ -121,6 +121,7 @@ A cartridge profile is reused across hunts. Changing the bot mode does not creat
 - Ruby, Sapphire, and Emerald have an RTC. FireRed and LeafGreen do not; refuse RTC commands for them.
 - Warn when the RTC is unavailable (battery dry) or more than 5 minutes off system time.
 - Never correct silently. `pbg3 rtc --cart LABEL` only reports. `--confirm` performs the write.
+- RTC status is read-only and is allowed during an active hunt; it holds only the short cart I/O lock.
 - The CLI has no RTC-only action. A confirmed correction takes a pre-write backup, verifies the save core, writes the identical core plus a corrected RTC trailer, then reads back and verifies both core and RTC.
 - A confirmed RTC correction consumes one flash write cycle. The pre-write backup is never pruned automatically.
 
@@ -163,7 +164,9 @@ pbg3 logs
 
 `run` is a foreground supervisor. `stop` uses the session state file to send a graceful stop to the run process. Ctrl+C follows the same path. `--json` is supported on status and doctor.
 
-A session lock prevents two cart-backed commands from running at once. `run`, `add`, `refresh`, `write-test`, `rtc`, and `sync` acquire it. `status` reports the active session; `stop` requests a graceful shutdown.
+A session lock prevents two cart-backed commands from running at once. `run`, `add`, `refresh`, `write-test`, `rtc --confirm`, and `sync` acquire it. `status` reports the active session; `stop` requests a graceful shutdown.
+
+A separate short-lived cart I/O lock serializes FlashGBX reads and writes. `rtc` status is read-only and may run during a hunt; it only reports busy if a cartridge read or write is in progress. Cart-writing commands are still refused while a run owns the session.
 
 ### Configuration
 

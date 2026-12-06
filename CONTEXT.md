@@ -32,7 +32,11 @@ One run of the CLI that owns one bot process and one cartridge. A session starts
 
 ## Session lock
 
-An exclusive lock held for the lifetime of a cartridge-backed command. Prevents concurrent cartridge I/O. `pbg3 status` reads the session state; `pbg3 stop` requests a graceful stop.
+An exclusive lock held for the lifetime of a cartridge-backed command. Prevents concurrent runs and cart writes. `pbg3 status` reads the session state; `pbg3 stop` requests a graceful stop. Read-only cart checks use a separate short cart I/O lock and may run during a hunt.
+
+## Cart I/O lock
+
+A short-lived lock around one FlashGBX read or write. Serializes cartridge access between a running session, sync, and read-only checks such as `rtc` status.
 
 ## Cartridge identity
 

@@ -4,11 +4,15 @@ import signal
 import tempfile
 import unittest
 from contextlib import redirect_stdout
+from datetime import datetime
 from pathlib import Path
 from unittest.mock import patch
 
 from pbg3.cli import main
+from pbg3.config import Config
+from pbg3.rtc import RtcStatus
 from pbg3.session import (
+    CartLock,
     SessionError,
     SessionLock,
     SessionState,
@@ -68,6 +72,23 @@ class SessionLockTests(unittest.TestCase):
         self.assertTrue(is_pid_alive(os.getpid()))
         self.assertFalse(is_pid_alive(999999))
 
+    def test_cart_lock_is_independent_and_exclusive(self):
+        with tempfile.TemporaryDirectory() as directory:
+            data_dir = Path(directory)
+            session = SessionLock(data_dir, "emerald")
+            session.acquire()
+            first = CartLock(data_dir)
+            first.acquire()
+            try:
+                with self.assertRaises(SessionError):
+                    CartLock(data_dir).acquire()
+                # A read-only cart operation can hold the cart lock while
+                # the long-lived session lock is also held.
+                self.assertEqual(read_state(data_dir), None)
+            finally:
+                first.release()
+                session.release()
+
 
 class StatusCommandTests(unittest.TestCase):
     def test_no_active_session(self):
@@ -91,6 +112,57 @@ class StatusCommandTests(unittest.TestCase):
             self.assertEqual(result, 0)
             kill.assert_any_call(os.getpid(), signal.SIGTERM)
             self.assertIn("stop requested", output.getvalue())
+
+    def test_rtc_status_allowed_while_session_active(self):
+        with tempfile.TemporaryDirectory() as directory:
+            data_dir = Path(directory)
+            session = SessionLock(data_dir, "emerald")
+            session.acquire()
+            try:
+                config = Config(
+                    flashgbx=Path("/bin/true"),
+                    pokebot=None,
+                    config_path=data_dir / "config.toml",
+                    data_dir=data_dir,
+                )
+                status = RtcStatus(
+                    label="emerald",
+                    game_code="BPEE",
+                    cart_time=None,
+                    system_time=datetime.now(),
+                    delta_seconds=None,
+                    needs_set=False,
+                    has_rtc_game=True,
+                )
+                with patch("pbg3.cli.load_config", return_value=config), patch(
+                    "pbg3.cli.FlashGBX"
+                ), patch("pbg3.cli.read_rtc_status", return_value=status), redirect_stdout(
+                    io.StringIO()
+                ):
+                    result = main(["rtc", "--cart", "emerald"])
+            finally:
+                session.release()
+            self.assertEqual(result, 0)
+
+    def test_rtc_set_refused_while_session_active(self):
+        with tempfile.TemporaryDirectory() as directory:
+            data_dir = Path(directory)
+            session = SessionLock(data_dir, "emerald")
+            session.acquire()
+            try:
+                config = Config(
+                    flashgbx=Path("/bin/true"),
+                    pokebot=None,
+                    config_path=data_dir / "config.toml",
+                    data_dir=data_dir,
+                )
+                with patch("pbg3.cli.load_config", return_value=config), patch(
+                    "pbg3.cli.FlashGBX"
+                ), redirect_stdout(io.StringIO()):
+                    result = main(["rtc", "--cart", "emerald", "--confirm"])
+            finally:
+                session.release()
+            self.assertEqual(result, 1)
 
 
 if __name__ == "__main__":

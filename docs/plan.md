@@ -205,10 +205,11 @@ Acceptance:
 ## Session control
 
 - `python pbg3.py` with no command opens the interactive terminal menu.
-- `pbg3 run` acquires an exclusive lock and writes `run/session.json`.
+- TUI **Run session** runs in the foreground, shows the normal live output, and tells you to press Ctrl+C to stop and return to the menu.
+- `pbg3 run` acquires an exclusive session lock and writes `run/session.json`.
 - `pbg3 status` reads the session state and pings the bot HTTP endpoint if available.
 - `pbg3 stop` sends SIGTERM to the run process; the run process terminates the bot gracefully, stops the sync watcher, and releases the lock.
-- All cart-touching commands acquire the same lock and refuse if a session is active.
+- A separate short cart I/O lock serializes FlashGBX. Read-only `rtc` status can run during a hunt; cart-writing commands are refused while a run owns the session.
 - Single entry point: `python pbg3.py <command>`; no command opens the menu.
 
 ## Risks

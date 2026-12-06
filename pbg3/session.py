@@ -134,3 +134,42 @@ class SessionLock:
 
     def __exit__(self, exc_type, exc, traceback) -> None:
         self.release()
+
+
+class CartLock:
+    """Short-lived lock around one cartridge read or write operation."""
+
+    def __init__(self, data_dir: Path):
+        self.data_dir = Path(data_dir)
+        self._fd: int | None = None
+
+    def acquire(self) -> None:
+        directory = run_dir(self.data_dir)
+        directory.mkdir(parents=True, exist_ok=True)
+        descriptor = os.open(
+            directory / "cart.lock",
+            os.O_RDWR | os.O_CREAT,
+            0o600,
+        )
+        try:
+            fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            os.close(descriptor)
+            raise SessionError("cartridge is busy with another cartridge operation") from None
+        self._fd = descriptor
+
+    def release(self) -> None:
+        if self._fd is None:
+            return
+        try:
+            fcntl.flock(self._fd, fcntl.LOCK_UN)
+        finally:
+            os.close(self._fd)
+            self._fd = None
+
+    def __enter__(self) -> "CartLock":
+        self.acquire()
+        return self
+
+    def __exit__(self, exc_type, exc, traceback) -> None:
+        self.release()

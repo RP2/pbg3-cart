@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
+import signal
 import subprocess
 import sys
-from datetime import datetime
 from pathlib import Path
 
 from .cart import list_profiles
@@ -35,8 +35,21 @@ def _pause() -> None:
 
 
 def _run(*args: str) -> int:
-    result = subprocess.run([sys.executable, str(ENTRYPOINT), *args], cwd=ENTRYPOINT.parent)
-    return result.returncode
+    process = subprocess.Popen(
+        [sys.executable, str(ENTRYPOINT), *args],
+        cwd=ENTRYPOINT.parent,
+        start_new_session=True,
+    )
+    try:
+        return process.wait()
+    except KeyboardInterrupt:
+        print("\nInterrupt received; stopping safely...")
+        try:
+            process.send_signal(signal.SIGINT)
+            return process.wait(timeout=60)
+        except subprocess.TimeoutExpired:
+            print("Command did not exit within 60s; leaving it running.")
+            return 130
 
 
 def _status_line(data_dir: Path) -> str:
@@ -106,29 +119,9 @@ def _start_run(data_dir: Path, label: str, mode: str) -> None:
     if state is not None and is_pid_alive(state.wrapper_pid):
         print(f"Session already active: {state.label} (pid {state.wrapper_pid})")
         return
-    logs = Path(data_dir) / "logs"
-    logs.mkdir(parents=True, exist_ok=True)
-    log_path = logs / f"tui-run-{datetime.now().strftime('%Y%m%dT%H%M%S')}.log"
-    log = log_path.open("a", encoding="utf-8", errors="replace")
-    process = subprocess.Popen(
-        [
-            sys.executable,
-            str(ENTRYPOINT),
-            "run",
-            "--cart",
-            label,
-            "--mode",
-            mode,
-        ],
-        cwd=ENTRYPOINT.parent,
-        stdin=subprocess.DEVNULL,
-        stdout=log,
-        stderr=subprocess.STDOUT,
-        start_new_session=True,
-    )
-    print(f"Started session pid {process.pid}")
-    print(f"Log: {log_path}")
-    print("The pokebot GUI will open. Use Status / Stop from this menu.")
+    print(f"Starting {label} in {mode}.")
+    print("The pokebot GUI shows live stats. Press Ctrl+C here to stop and return to the menu.")
+    _run("run", "--cart", label, "--mode", mode)
 
 
 def _menu_text(config_path: Path | None) -> tuple[Path, str]:

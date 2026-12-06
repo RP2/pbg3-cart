@@ -10,6 +10,7 @@ import sys
 import time
 import urllib.error
 import urllib.request
+from contextlib import ExitStack
 from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
@@ -27,6 +28,7 @@ from .doctor import exit_code, render, run_checks
 from .flashgbx import FlashGBX, FlashGBXError
 from .rtc import RtcError, read_rtc_status, set_rtc
 from .session import (
+    CartLock,
     SessionError,
     SessionLock,
     SessionState,
@@ -189,7 +191,7 @@ def cmd_add(args: argparse.Namespace) -> int:
     backend = FlashGBX(config.flashgbx, config.data_dir)
     print(f"reading cartridge (read-only) into {config.data_dir}")
     try:
-        with SessionLock(config.data_dir, args.label):
+        with SessionLock(config.data_dir, args.label), CartLock(config.data_dir):
             profile = add_cart(
                 config.data_dir,
                 config.pokebot / "roms",
@@ -246,7 +248,7 @@ def cmd_write_test(args: argparse.Namespace) -> int:
         print("error: FlashGBX not configured; run pbg3 init", file=sys.stderr)
         return 2
     backend = FlashGBX(config.flashgbx, config.data_dir)
-    with SessionLock(config.data_dir, args.cart):
+    with SessionLock(config.data_dir, args.cart), CartLock(config.data_dir):
         result = write_test(
             config.data_dir,
             args.cart,
@@ -271,7 +273,10 @@ def cmd_rtc(args: argparse.Namespace) -> int:
         print("error: FlashGBX not configured; run pbg3 init", file=sys.stderr)
         return 2
     backend = FlashGBX(config.flashgbx, config.data_dir)
-    with SessionLock(config.data_dir, args.cart):
+    with ExitStack() as stack:
+        if args.confirm:
+            stack.enter_context(SessionLock(config.data_dir, args.cart))
+        stack.enter_context(CartLock(config.data_dir))
         status = read_rtc_status(config.data_dir, args.cart, backend)
         print(f"cart: {status.label} ({status.game_code})")
         if not status.has_rtc_game:
@@ -299,15 +304,15 @@ def cmd_rtc(args: argparse.Namespace) -> int:
             confirm=True,
             status=lambda message: print(f"  {message}...", flush=True),
         )
-    if not result.wrote:
-        print("RTC already within tolerance; no write performed")
+        if not result.wrote:
+            print("RTC already within tolerance; no write performed")
+            return 0
+        print(f"pre-write backup: {result.backup_path}")
+        print(f"RTC set to: {result.target_time.isoformat(sep=' ')}")
+        if result.readback_time is not None:
+            print(f"readback:   {result.readback_time.isoformat(sep=' ')}")
+        print("RTC write verified")
         return 0
-    print(f"pre-write backup: {result.backup_path}")
-    print(f"RTC set to: {result.target_time.isoformat(sep=' ')}")
-    if result.readback_time is not None:
-        print(f"readback:   {result.readback_time.isoformat(sep=' ')}")
-    print("RTC write verified")
-    return 0
 
 
 def cmd_run(args: argparse.Namespace) -> int:
@@ -338,12 +343,13 @@ def cmd_run(args: argparse.Namespace) -> int:
     service: SyncService | None = None
     stop_requested = False
     try:
-        profile = refresh_profile_from_cart(
-            config.data_dir,
-            args.cart,
-            backend,
-            status=lambda message: print(f"  {message}...", flush=True),
-        )
+        with CartLock(config.data_dir):
+            profile = refresh_profile_from_cart(
+                config.data_dir,
+                args.cart,
+                backend,
+                status=lambda message: print(f"  {message}...", flush=True),
+            )
         bot_profile = prepare_bot_profile(config, profile)
         speed, video = launch_settings(args.mode, args.speed)
         print(f"bot profile: {bot_profile.name} ({bot_profile.path})")
@@ -386,15 +392,19 @@ def cmd_run(args: argparse.Namespace) -> int:
             print("stopped (smoke); no cartridge write")
             return 0
 
+        def sync_with_lock(path):
+            with CartLock(config.data_dir):
+                return sync_snapshot(
+                    config.data_dir,
+                    args.cart,
+                    backend,
+                    path,
+                    status=lambda message: print(f"  [sync] {message}...", flush=True),
+                )
+
         service = SyncService(
             bot_profile.path / "saves",
-            lambda path: sync_snapshot(
-                config.data_dir,
-                args.cart,
-                backend,
-                path,
-                status=lambda message: print(f"  [sync] {message}...", flush=True),
-            ),
+            sync_with_lock,
             log=lambda message: print(f"[sync] {message}", flush=True),
         )
         service.start()
@@ -421,7 +431,7 @@ def cmd_refresh(args: argparse.Namespace) -> int:
         print("error: FlashGBX not configured; run pbg3 init", file=sys.stderr)
         return 2
     backend = FlashGBX(config.flashgbx, config.data_dir)
-    with SessionLock(config.data_dir, args.cart):
+    with SessionLock(config.data_dir, args.cart), CartLock(config.data_dir):
         profile = refresh_profile_from_cart(
             config.data_dir,
             args.cart,
@@ -449,7 +459,7 @@ def cmd_sync(args: argparse.Namespace) -> int:
         print(f"error: no save snapshots found in {saves_dir}", file=sys.stderr)
         return 1
     backend = FlashGBX(config.flashgbx, config.data_dir)
-    with SessionLock(config.data_dir, args.cart):
+    with SessionLock(config.data_dir, args.cart), CartLock(config.data_dir):
         result = sync_snapshot(
             config.data_dir,
             args.cart,
