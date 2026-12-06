@@ -50,10 +50,11 @@ pbg3 doctor
 pbg3 init
 pbg3 add emerald
 pbg3 carts
-pbg3 run --cart emerald --mode "Static Soft Resets" --speed 0
+pbg3 refresh --cart emerald
+pbg3 run --cart emerald --mode "Starters" --speed 0
 pbg3 status
 pbg3 stop [--checkpoint]
-pbg3 sync
+pbg3 sync --cart emerald
 pbg3 rtc --cart emerald
 pbg3 rtc --cart emerald --confirm
 ```

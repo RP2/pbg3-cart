@@ -10,6 +10,7 @@ from pbg3.cart import (
     list_profiles,
     load_profile,
     parse_flashgbx_info,
+    refresh_profile_from_cart,
 )
 from pbg3.saves import BOT_SAVE_SIZE, CART_SAVE_SIZE, sha256_bytes
 from tests.test_rom import make_rom
@@ -236,6 +237,46 @@ class CartProfileTests(unittest.TestCase):
                     "../escape",
                     FakeBackend(make_rom(), make_save()),
                 )
+
+
+class RefreshTests(unittest.TestCase):
+    def test_refresh_updates_baseline_and_saved_copy(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            backend = FakeBackend(make_rom(), make_save_with_rtc())
+            add_cart(root / "data", root / "roms", "emerald", backend)
+
+            new_core = bytes((byte + 1) & 0xFF for byte in make_save())
+            new_save = new_core + b"\xbb" * 16
+            backend.save = new_save
+            updated = refresh_profile_from_cart(root / "data", "emerald", backend)
+
+            self.assertEqual(updated.save_sha256, sha256_bytes(new_core))
+            self.assertEqual(updated.last_synced_sha256, sha256_bytes(new_core))
+            self.assertEqual(
+                (root / "data" / "carts" / "emerald" / "cart-save.sav").read_bytes(),
+                new_save,
+            )
+
+    def test_refresh_refuses_wrong_game(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            backend = FakeBackend(make_rom(), make_save_with_rtc())
+            add_cart(root / "data", root / "roms", "emerald", backend)
+            backend.info_text = make_info(game_code="BPRE")
+
+            with self.assertRaises(CartError):
+                refresh_profile_from_cart(root / "data", "emerald", backend)
+
+    def test_refresh_refuses_blank_save(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            backend = FakeBackend(make_rom(), make_save_with_rtc())
+            add_cart(root / "data", root / "roms", "emerald", backend)
+            backend.save = b"\xff" * CART_SAVE_SIZE
+
+            with self.assertRaises(CartError):
+                refresh_profile_from_cart(root / "data", "emerald", backend)
 
 
 if __name__ == "__main__":

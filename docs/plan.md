@@ -1,6 +1,6 @@
 # pbg3-cart — v1 Plan
 
-Status: S3 bot boot complete. S4 verified sync next.
+Status: S4 sync engine implemented. Hardware sync test pending.
 
 ## Goal
 
@@ -54,7 +54,7 @@ Dependency direction: CLI and doctor modules depend on thin adapters. Pure save/
 | S1 | Read-only probe: reuse or dump ROM, read save, parse header, cart profile | read | reader + Emerald | done |
 | S2 | Write proof: backup, restore identical bytes, readback compare | write, no-op | reader + sacrificial Emerald | done |
 | S3 | Import cart save into bot profile, launch GUI bot, health, stop | none | local ROM/save copies | done |
-| S4 | Watch `saves/`, verified sync, rolling backups, manual `sync` | write real | reader + sacrificial Emerald | next |
+| S4 | Watch `saves/`, verified sync, rolling backups, manual `sync` | write real | reader + sacrificial Emerald | in progress |
 | S5 | `SaveAndQuit` plugin and `stop --checkpoint` | write real | reader + sacrificial Emerald | |
 | S6 | Shiny watcher, manual-save sync, terminal/desktop notify | write on save | injected HTTP + GUI smoke | |
 | S7 | Fingerprint, multi-cart profiles, prune, polish | mixed | read Ruby/Sapphire/FRLG; write Emerald only | |

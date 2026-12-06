@@ -50,8 +50,7 @@ The user interacts with the CLI and the pokebot window. FlashGBX and pokebot are
 - **Config and doctor** — records tool paths, checks tools, reader access, display, disk, and data directory.
 - **Cartridge backend** — wraps FlashGBX, serializes all cartridge I/O, normalizes errors, verifies writes.
 - **Bot runtime** — prepares the bot profile, launches pokebot GUI, owns graceful shutdown.
-- **Sync engine** — watches completed in-game save snapshots, debounces, backs up, writes, verifies, and prunes.
-- **Shiny watcher** — polls the bot API, detects the handoff, and never auto-stops.
+- **Sync engine** — watches completed in-game save snapshots, debounces, backs up, writes, verifies, and prunes.- **Shiny watcher** — polls the bot API, detects the handoff, and never auto-stops.
 - **Notifier** — terminal and desktop notifications. Bot audio provides the shiny alert.
 - **Store** — XDG configuration, data, backups, locks, and per-cartridge profiles.
 - **Checkpoint plugin** — adds a `SaveAndQuit` bot mode that waits for the overworld, saves in-game, and exits.
@@ -106,6 +105,7 @@ A cartridge profile is reused across hunts. Changing the bot mode does not creat
 ### Save sync
 
 - Trigger only on a new completed snapshot in the bot profile's save-snapshot directory.
+- `run` refreshes the cartridge save at startup, then watches the bot profile's `saves/` directory and syncs new snapshots on one worker. `pbg3 sync` manually syncs the latest completed snapshot.
 - Wait for two seconds of file stability and a repeatable hash.
 - Take a pre-write cartridge backup. Verify its size and hash.
 - Write only the first `131072` bytes of the snapshot through FlashGBX.
@@ -148,6 +148,7 @@ pbg3 doctor
 pbg3 init
 pbg3 add LABEL
 pbg3 carts
+pbg3 refresh --cart LABEL
 pbg3 run [--cart LABEL] [--mode MODE] [--speed N] [--checkpoint]
 pbg3 stop [--checkpoint]
 pbg3 status [--json]

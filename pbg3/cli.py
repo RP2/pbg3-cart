@@ -10,11 +10,17 @@ from pathlib import Path
 
 from . import __version__
 from .bot import BotError, launch_bot, prepare_bot_profile, stop_bot, wait_for_http
-from .cart import CartError, add_cart, list_profiles, load_profile
+from .cart import (
+    CartError,
+    add_cart,
+    list_profiles,
+    refresh_profile_from_cart,
+)
 from .config import ConfigError, detect_flashgbx, detect_pokebot, load_config, write_config
 from .doctor import exit_code, render, run_checks
 from .flashgbx import FlashGBX, FlashGBXError
 from .rtc import RtcError, read_rtc_status, set_rtc
+from .sync import SyncError, SyncService, latest_snapshot, sync_snapshot
 from .write_test import WriteTestError, write_test
 
 
@@ -44,6 +50,12 @@ def build_parser() -> argparse.ArgumentParser:
     )
 
     subparsers.add_parser("carts", help="list cartridge profiles")
+
+    refresh = subparsers.add_parser(
+        "refresh",
+        help="re-read the cartridge save and update the profile baseline",
+    )
+    refresh.add_argument("--cart", required=True, help="cartridge profile label")
 
     write_test_parser = subparsers.add_parser(
         "write-test",
@@ -79,6 +91,9 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="wait for HTTP health, print status, then stop",
     )
+
+    sync_parser = subparsers.add_parser("sync", help="sync the latest in-game save to the cartridge")
+    sync_parser.add_argument("--cart", required=True, help="cartridge profile label")
 
     subparsers.add_parser("version", help="print the pbg3-cart version")
     return parser
@@ -273,12 +288,23 @@ def cmd_run(args: argparse.Namespace) -> int:
     if config.pokebot is None:
         print("error: pokebot not configured; run pbg3 init", file=sys.stderr)
         return 2
-    profile = load_profile(config.data_dir, args.cart)
+    if config.flashgbx is None:
+        print("error: FlashGBX not configured; run pbg3 init", file=sys.stderr)
+        return 2
+    backend = FlashGBX(config.flashgbx, config.data_dir)
+    profile = refresh_profile_from_cart(
+        config.data_dir,
+        args.cart,
+        backend,
+        status=lambda message: print(f"  {message}...", flush=True),
+    )
     bot_profile = prepare_bot_profile(config, profile)
     print(f"bot profile: {bot_profile.name} ({bot_profile.path})")
     print(f"HTTP: http://127.0.0.1:{bot_profile.http_port}/emulator")
     bot_run = launch_bot(config, bot_profile, mode=args.mode, speed=args.speed)
     print(f"log: {bot_run.log_path}")
+
+    service: SyncService | None = None
     try:
         data = wait_for_http(bot_run)
         game = data.get("game", {}) if isinstance(data.get("game"), dict) else {}
@@ -287,20 +313,87 @@ def cmd_run(args: argparse.Namespace) -> int:
         print(f"game: {game.get('name')}")
         if args.smoke:
             time.sleep(3)
-            stop_bot(bot_run)
             print("stopped (smoke); no cartridge write")
             return 0
+
+        service = SyncService(
+            bot_profile.path / "saves",
+            lambda path: sync_snapshot(
+                config.data_dir,
+                args.cart,
+                backend,
+                path,
+                status=lambda message: print(f"  [sync] {message}...", flush=True),
+            ),
+            log=lambda message: print(f"[sync] {message}", flush=True),
+        )
+        service.start()
+        print(f"watching saves: {bot_profile.path / 'saves'}")
         print("running; Ctrl+C to stop")
         bot_run.process.wait()
         print(f"bot exited with {bot_run.process.returncode}")
         return 0
     except KeyboardInterrupt:
-        stop_bot(bot_run)
         print("\nstopped")
         return 130
     except BotError:
-        stop_bot(bot_run)
         raise
+    finally:
+        if service is not None:
+            service.stop()
+        if bot_run.process.poll() is None:
+            stop_bot(bot_run)
+
+
+def cmd_refresh(args: argparse.Namespace) -> int:
+    config = load_config(args.config)
+    if config.flashgbx is None:
+        print("error: FlashGBX not configured; run pbg3 init", file=sys.stderr)
+        return 2
+    backend = FlashGBX(config.flashgbx, config.data_dir)
+    profile = refresh_profile_from_cart(
+        config.data_dir,
+        args.cart,
+        backend,
+        status=lambda message: print(f"  {message}...", flush=True),
+    )
+    print(f"cart: {profile.label}")
+    print(f"  game:  {profile.game_name or profile.game_title} ({profile.game_code})")
+    print(f"  save:  {profile.save_sha256} ({profile.save_size} bytes)")
+    print(f"  RTC:   {'captured' if profile.has_rtc else 'not present'}")
+    return 0
+
+
+def cmd_sync(args: argparse.Namespace) -> int:
+    config = load_config(args.config)
+    if config.flashgbx is None:
+        print("error: FlashGBX not configured; run pbg3 init", file=sys.stderr)
+        return 2
+    if config.pokebot is None:
+        print("error: pokebot not configured; run pbg3 init", file=sys.stderr)
+        return 2
+    saves_dir = config.pokebot / "profiles" / f"pbg3-{args.cart}" / "saves"
+    snapshot = latest_snapshot(saves_dir)
+    if snapshot is None:
+        print(f"error: no save snapshots found in {saves_dir}", file=sys.stderr)
+        return 1
+    backend = FlashGBX(config.flashgbx, config.data_dir)
+    result = sync_snapshot(
+        config.data_dir,
+        args.cart,
+        backend,
+        snapshot,
+        status=lambda message: print(f"  {message}...", flush=True),
+    )
+    print(f"snapshot: {result.snapshot}")
+    print(f"core sha256: {result.core_sha256}")
+    if not result.wrote:
+        print("already synced; no cartridge write performed")
+        return 0
+    print(f"pre-write backup: {result.pre_write_backup}")
+    print(f"rolling backup:   {result.rolling_backup}")
+    print("save core written and readback verified")
+    return 0
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -319,16 +412,20 @@ def main(argv: list[str] | None = None) -> int:
             return cmd_add(args)
         if args.command == "carts":
             return cmd_carts(args)
+        if args.command == "refresh":
+            return cmd_refresh(args)
         if args.command == "write-test":
             return cmd_write_test(args)
         if args.command == "rtc":
             return cmd_rtc(args)
         if args.command == "run":
             return cmd_run(args)
+        if args.command == "sync":
+            return cmd_sync(args)
     except ConfigError as error:
         print(f"error: {error}", file=sys.stderr)
         return 2
-    except (CartError, FlashGBXError, WriteTestError, RtcError, BotError) as error:
+    except (CartError, FlashGBXError, WriteTestError, RtcError, BotError, SyncError) as error:
         print(f"error: {error}", file=sys.stderr)
         return 1
     except KeyboardInterrupt:

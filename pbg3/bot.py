@@ -13,7 +13,6 @@ import urllib.request
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
-from typing import Callable
 
 from .cart import CartProfile, load_profile
 from .config import Config

@@ -8,7 +8,7 @@ import re
 import shutil
 import tempfile
 import time
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable, Protocol
@@ -310,6 +310,49 @@ def _read_save(
                 report("save read failed; retrying")
                 time.sleep(delay)
     raise CartError(f"could not read save: {last_error}")
+
+
+def refresh_profile_from_cart(
+    data_dir: Path,
+    label: str,
+    backend: CartBackend,
+    *,
+    status: Callable[[str], None] | None = None,
+) -> CartProfile:
+    """Re-read the cart save and make it the new profile baseline. Read-only on the cart."""
+    data_dir = Path(data_dir)
+    profile = load_profile(data_dir, label)
+    report = status or (lambda message: None)
+
+    info = _read_info(backend, report)
+    if (info.game_code, info.revision) != (profile.game_code, profile.revision):
+        raise CartError(
+            f"cartridge is {info.game_code}-{info.revision}, "
+            f"profile expects {profile.game_code}-{profile.revision}"
+        )
+
+    temporary_root = data_dir / "tmp"
+    temporary_root.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=temporary_root) as temporary_name:
+        save_path = Path(temporary_name) / "save.sav"
+        report("reading save")
+        save_data = _read_save(backend, save_path, report)
+
+    cart_data = cart_save_from_backup(save_data)
+    if _is_blank_save(cart_data):
+        raise CartError("cartridge save is blank; create a save on hardware first")
+
+    core_sha256 = sha256_bytes(cart_data)
+    updated = replace(
+        profile,
+        save_sha256=core_sha256,
+        save_size=len(save_data),
+        has_rtc=rtc_trailer_from_backup(save_data) is not None,
+        last_synced_sha256=core_sha256,
+    )
+    (profile_dir(data_dir, label) / "cart-save.sav").write_bytes(save_data)
+    write_profile(updated, data_dir)
+    return updated
 
 
 def add_cart(
