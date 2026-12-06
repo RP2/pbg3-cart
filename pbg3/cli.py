@@ -329,6 +329,7 @@ def cmd_run(args: argparse.Namespace) -> int:
         )
         service.start()
         print(f"watching saves: {bot_profile.path / 'saves'}")
+        print("cartridge only needed for save sync; safe to disconnect while hunting")
         print("running; Ctrl+C to stop")
         bot_run.process.wait()
         print(f"bot exited with {bot_run.process.returncode}")

@@ -191,6 +191,7 @@ No package versions are pinned or downloaded.
 - No cartridge write from a file the emulator may still be writing.
 - No cartridge write when the current save hash differs from the hash read at session start unless the write is the intended sync.
 - No cartridge write after readback mismatch.
+- The cartridge is only needed at session start and during save sync. The bot hunts from the emulator; disconnecting during a hunt is safe. Reconnect before an in-game save or before `pbg3 sync`. A failed sync keeps the snapshot for retry.
 - No concurrent cartridge I/O.
 - No session without a lock.
 - Stale or mismatched state is archived, never deleted.

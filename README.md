@@ -25,6 +25,7 @@ pbg3-cart treats the cartridge as the source of truth:
 - Every write is preceded by a verified cartridge backup.
 - Every write is read back and hash-checked.
 - Any mismatch aborts and leaves the cartridge as it was.
+- The cartridge is only needed at session start and during save sync. It is safe to disconnect while the bot is hunting; reconnect before saving or before `pbg3 sync`. Never disconnect during an active write.
 - Stale emulator states are archived, never silently discarded.
 - One cartridge, one session, one serialized I/O queue.
 - FlashGBX exit codes are advisory only. The wrapper verifies files and readback.
