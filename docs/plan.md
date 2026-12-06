@@ -1,6 +1,6 @@
 # pbg3-cart — v1 Plan
 
-Status: S5 checkpoint hardware test passed. S6 shiny handoff polish next.
+Status: S6 shiny handoff implemented. S7 fingerprint and full smoke next.
 
 ## Goal
 
@@ -56,8 +56,8 @@ Dependency direction: CLI and doctor modules depend on thin adapters. Pure save/
 | S3 | Import cart save into bot profile, launch GUI bot, health, stop | none | local ROM/save copies | done |
 | S4 | Watch `saves/`, verified sync, rolling backups, manual `sync` | write real | reader + sacrificial Emerald | done |
 | S5 | `SaveAndQuit` plugin and `stop --checkpoint` | write real | reader + writable cart | done |
-| S6 | Shiny watcher, manual-save sync, terminal/desktop notify | write on save | injected HTTP + GUI smoke | next |
-| S7 | Fingerprint, multi-cart profiles, prune, polish | mixed | read Ruby/Sapphire/FRLG; write Emerald only | |
+| S6 | Shiny watcher, manual-save sync, terminal/desktop notify | write on save | injected HTTP + GUI smoke | done |
+| S7 | Fingerprint, multi-cart profiles, prune, polish | mixed | read Ruby/Sapphire/FRLG; write Emerald only | next |
 
 ### S0 — Scaffold and doctor
 

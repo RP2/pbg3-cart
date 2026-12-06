@@ -8,7 +8,10 @@ import time
 import urllib.error
 import urllib.request
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Callable
+
+from .saves import cart_save_from_backup, sha256_bytes
 
 STATS_INTERVAL = 5.0
 
@@ -94,6 +97,69 @@ def fetch_json(port: int, path: str, timeout: float = 2.0):
             return json.loads(response.read().decode("utf-8"))
     except (urllib.error.URLError, TimeoutError, json.JSONDecodeError, OSError):
         return None
+
+
+def latest_shiny_end(entry: dict) -> datetime | None:
+    end = entry.get("phase", {}).get("end_time")
+    if not end:
+        return None
+    try:
+        value = datetime.fromisoformat(str(end))
+    except ValueError:
+        return None
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=timezone.utc)
+    return value
+
+
+def _snapshot_rows(saves_dir: Path, last_synced: str):
+    rows = []
+    saves_dir = Path(saves_dir)
+    if not saves_dir.is_dir():
+        return rows
+    for path in saves_dir.glob("*.sav"):
+        try:
+            data = path.read_bytes()
+            core = cart_save_from_backup(data)
+            digest = sha256_bytes(core)
+            modified = datetime.fromtimestamp(path.stat().st_mtime, tz=timezone.utc)
+        except Exception:
+            continue
+        rows.append((path, digest, modified))
+    return rows
+
+
+def shiny_warning(
+    shiny_log,
+    saves_dir: Path,
+    last_synced_sha256: str,
+) -> str | None:
+    """Warn when the latest synced snapshot predates the latest shiny."""
+    if not isinstance(shiny_log, list) or not shiny_log:
+        return None
+    entry = shiny_log[-1]
+    end = latest_shiny_end(entry)
+    if end is None:
+        return None
+
+    rows = _snapshot_rows(saves_dir, last_synced_sha256)
+    synced = [row for row in rows if row[1] == last_synced_sha256]
+    latest = max(rows, key=lambda row: row[2], default=None)
+    latest_synced = max(synced, key=lambda row: row[2], default=None)
+
+    if latest_synced is not None and latest_synced[2] >= end:
+        return None
+
+    summary = format_shiny(entry)
+    if latest is not None and latest[2] >= end and latest[1] != last_synced_sha256:
+        return (
+            f"WARNING: {summary} — a newer save exists but is not synced; "
+            "reconnect the cart and run pbg3 sync before disconnecting."
+        )
+    return (
+        f"WARNING: {summary} — the latest synced save predates this shiny; "
+        "the cartridge likely does not contain it."
+    )
 
 
 class LiveStats:

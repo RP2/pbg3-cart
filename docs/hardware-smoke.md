@@ -82,11 +82,12 @@ Release gate. Run against a real GBxCart RW and a test cartridge you own. Do not
 - Kill the bot process mid-session. Expected: cartridge untouched, state available for resume.
 - Simulate a readback mismatch (test build or modified snapshot). Expected: abort, pre-write backup retained.
 
-### 10. Shiny handoff (partial)
+### 10. Shiny handoff
 
 - The bot switches to Manual and enables audio on a shiny. Confirm the GUI stays alive.
+- Confirm exactly one `[SHINY]` line per new entry.
 - Perform a manual in-game save. Expected: the save watcher syncs it.
-- Stop without saving. Expected: warning that the cartridge lacks the shiny run.
+- Stop without saving. Expected: a warning that the cartridge lacks the shiny; no write.
 
 ### 11. Soak
 

@@ -147,6 +147,8 @@ A cartridge profile is reused across hunts. Changing the bot mode does not creat
 ### Shiny handoff
 
 - Poll the bot's `/emulator` endpoint for the Manual transition and `/shiny_log` for a new entry.
+- One `[SHINY]` notification per new log entry. Do not replay old entries.
+- On stop, query `/shiny_log`. If the latest shiny is newer than the latest synced snapshot, warn that the cartridge lacks it. If a newer snapshot exists but is unsynced, warn to run `pbg3 sync`.
 - On detection, keep the bot alive, snapshot the cartridge save and shiny state, and notify.
 - Wait for the user's manual in-game save; sync it automatically.
 - Do not auto-exit. Do not auto-catch. If the user stops without saving, warn that the cartridge does not contain the shiny.

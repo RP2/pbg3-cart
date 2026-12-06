@@ -51,7 +51,7 @@ from .session import (
     read_state,
     write_state,
 )
-from .stats import LiveStats, fetch_json, format_shiny, format_stats
+from .stats import LiveStats, fetch_json, format_shiny, format_stats, shiny_warning
 from .sync import SyncError, SyncService, latest_snapshot, sync_snapshot
 from .write_test import WriteTestError, write_test
 
@@ -440,8 +440,6 @@ def cmd_run(args: argparse.Namespace) -> int:
         def request_stop(signum, frame) -> None:
             nonlocal stop_requested
             stop_requested = True
-            if bot_run is not None and bot_run.process.poll() is None:
-                bot_run.process.terminate()
 
         signal.signal(signal.SIGTERM, request_stop)
         signal.signal(signal.SIGINT, request_stop)
@@ -485,7 +483,22 @@ def cmd_run(args: argparse.Namespace) -> int:
             print("read-only profile: save sync disabled; snapshots stay local")
         print("cartridge only needed for save sync; safe to disconnect while hunting")
         print("running; Ctrl+C or 'pbg3 stop' to stop")
-        bot_run.process.wait()
+        while bot_run.process.poll() is None:
+            if stop_requested:
+                shiny_log = fetch_json(bot_profile.http_port, "/shiny_log")
+                if isinstance(shiny_log, list):
+                    current_profile = load_profile(config.data_dir, args.cart)
+                    warning = shiny_warning(
+                        shiny_log,
+                        bot_profile.path / "saves",
+                        current_profile.last_synced_sha256,
+                    )
+                    if warning:
+                        print(warning, flush=True)
+                break
+            time.sleep(0.2)
+        if stop_requested and bot_run.process.poll() is None:
+            stop_bot(bot_run)
         if stop_requested:
             print("stopped by request")
         else:
