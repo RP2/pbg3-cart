@@ -2,6 +2,8 @@
 
 Status: alpha. The read path, no-op write proof, bot launch, RTC correction, live stats, shiny save sync, checkpoint save, stop-without-save warning, backup/restore/logs, and save fingerprint are implemented. Full hardware smoke and a same-game second-cart test remain.
 
+> **Alpha warning:** this tool writes to real cartridges. Not every abort path has hardware coverage. Keep a separate backup of any save you care about. Use a cartridge you can restore for destructive testing. Report bugs through GitHub Issues; report security issues privately as described in `SECURITY.md`.
+
 An unofficial Linux CLI for running [pokebot-gen3](https://github.com/40Cakes/pokebot-gen3) against a physical Game Boy Advance cartridge through a [GBxCart RW](https://www.gbxcart.com/) and [FlashGBX](https://github.com/Lesserkuma/FlashGBX).
 
 Insert the cartridge, run one command, let the bot hunt or grind at emulator speed, then unplug with a verified save on the cartridge.

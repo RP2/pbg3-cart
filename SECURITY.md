@@ -2,6 +2,10 @@
 
 ## Reporting
 
+Use GitHub's private vulnerability reporting for this repository: **Security → Advisories → Report a vulnerability**.
+
+If private reporting is unavailable, open a minimal public issue asking for a private contact. Do not include vulnerability details.
+
 Do not open a public issue for:
 
 - cartridge save corruption
