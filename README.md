@@ -1,6 +1,6 @@
 # pbg3-cart
 
-Status: alpha. The read path, no-op write proof, bot launch, RTC correction, and save watcher are implemented. A real hardware save sync, checkpoint mode, and multi-cart fingerprinting are still pending.
+Status: alpha. The read path, no-op write proof, bot launch, RTC correction, live stats, and a real shiny save sync are implemented. Checkpoint mode and multi-cart fingerprinting are still pending.
 
 An unofficial Linux CLI for running [pokebot-gen3](https://github.com/40Cakes/pokebot-gen3) against a physical Game Boy Advance cartridge through a [GBxCart RW](https://www.gbxcart.com/) and [FlashGBX](https://github.com/Lesserkuma/FlashGBX).
 
@@ -58,13 +58,14 @@ python pbg3.py rtc --cart emerald
 - Save watcher with core-only writes, readback verification, and rolling backups.
 - Live terminal stats every 5s and a `[SHINY]` summary with the completed phase count.
 - `stats` command for the current phase and recent shiny entries.
+- Real shiny save sync verified on the sacrificial cartridge, with pre-write backup and readback.
 - Automatic cart refresh at `run` start; stale bot state is archived.
 
 Pending:
 
-- Real hardware save-sync test.
+- Full hardware smoke: abort paths, removal, and soak.
 - `SaveAndQuit` checkpoint mode.
-- Shiny detection notifications and stop-without-save warning.
+- Shiny stop-without-save warning and duplicate suppression.
 - Save fingerprint and multi-cart safety.
 - `backup`, `restore`, and `logs` commands.
 

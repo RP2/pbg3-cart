@@ -49,17 +49,18 @@ Implemented:
 
 - `doctor`, `init`, cart profiles, cached ROM reuse.
 - Read-only cartridge probe with GBA guardrails.
-- Bot profile import, GUI launch, session lock, status, stop.
+- Bot profile import, GUI launch, session lock, status, stats, stop.
 - No-op write proof with backup and readback.
 - RTC status and explicit correction.
 - Save watcher, core-only sync, readback verification, rolling backups.
+- Real shiny save sync on the sacrificial cartridge.
 - Save refresh at session start; stale bot state archived.
 
 Pending:
 
-- Hardware save-sync test on a real cartridge.
+- Full hardware smoke: abort paths, removal, soak.
 - `SaveAndQuit` checkpoint mode.
-- Shiny notifications and stop-without-save warning.
+- Shiny stop-without-save warning and duplicate suppression.
 - Save fingerprint and multi-cart safety.
 - `backup`, `restore`, and `logs` commands.
 

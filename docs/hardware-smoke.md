@@ -57,7 +57,7 @@ Release gate. Run against a real GBxCart RW and a test cartridge you own. Do not
 - Expected: cartridge wins, stale bot state and save archived, cartridge save imported.
 - Expected: no manual file deletion.
 
-### 7. In-game save sync (pending hardware pass)
+### 7. In-game save sync (core sync passed; full abort/soak pending)
 
 - Run a session, perform one in-game save in the emulator, or complete a checkpoint.
 - Expected: snapshot detected after stability, pre-write backup created, core written, readback hash matches.
