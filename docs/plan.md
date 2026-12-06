@@ -152,6 +152,7 @@ Deliverables:
 
 - `plugins/pbg3_save_and_quit.py`.
 - `pbg3 stop --checkpoint`: switch bot mode via HTTP, wait for the in-game save snapshot, sync, stop.
+- Cold-boot handling: Start at the title, A at the main menu, then wait for the overworld. Presses are bounded; hardware retest pending.
 - Timeout and unsafe-state abort.
 
 Acceptance:

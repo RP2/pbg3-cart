@@ -66,11 +66,11 @@ Release gate. Run against a real GBxCart RW and a test cartridge you own. Do not
 - Expected: `current_state.ss1` and `current_save.sav` are never used as sync input.
 - Expected: safe to disconnect during a hunt; a failed sync keeps the snapshot for retry.
 
-### 8. Checkpoint (core checkpoint passed; abort timeout pending)
+### 8. Checkpoint (core checkpoint passed; cold boot retest pending)
 
-- Run a grind mode that does not save in-game.
+- Run a grind mode that does not save in-game, or start from a cold boot.
 - Stop with checkpoint.
-- Expected: `SaveAndQuit` reaches the overworld, saves in-game, snapshot syncs, cartridge contains progress.
+- Expected: `SaveAndQuit` passes the title/main menu, reaches the overworld, saves in-game, snapshot syncs, cartridge contains progress.
 - Repeat with a mode that cannot reach the overworld.
 - Expected: timeout abort, cartridge unchanged, progress remains in the state.
 

@@ -28,6 +28,17 @@ class RepositoryHygieneTests(unittest.TestCase):
         )
         self.assertIn("pbg3", result.stdout)
 
+    def test_checkpoint_plugin_compiles(self):
+        root = Path(__file__).resolve().parents[1]
+        result = subprocess.run(
+            [sys.executable, "-m", "py_compile", "plugins/pbg3_save_and_quit.py"],
+            cwd=root,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()

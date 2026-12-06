@@ -137,8 +137,9 @@ A cartridge profile is reused across hunts. Changing the bot mode does not creat
 
 - Only on explicit stop. Never automatically after a shiny.
 - Refused on a read-only profile. The wrapper stops normally instead.
-- Switch the running bot to the bundled `SaveAndQuit` mode via HTTP.
-- Wait for the overworld, perform the in-game save, and wait for the snapshot.
+- Switch the running bot to the bundled `SaveAndQuit` mode via HTTP. The mode is also in the GUI dropdown.
+- On a cold boot, press Start at the title and A at the main menu to load the save, then wait for the overworld. Presses are bounded; if the overworld is not reached, abort without writing.
+- It never saves from a battle or unrelated menu. Wait for the overworld, perform the in-game save, and wait for the snapshot.
 - Sync the snapshot, then stop the bot.
 - If no safe save point is reached before timeout, abort without writing the cartridge and report that progress remains in the emulator state.
 - Checkpoint is opt-in per cartridge, default off for hunt modes.

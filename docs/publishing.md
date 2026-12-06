@@ -55,7 +55,8 @@ Implemented:
 - RTC status and explicit correction.
 - Save watcher, core-only sync, readback verification, rolling backups.
 - Real shiny save sync on the sacrificial cartridge.
-- `SaveAndQuit` checkpoint and `stop --checkpoint` verified on hardware.
+- `SaveAndQuit` checkpoint verified on hardware from the overworld.
+- Cold-boot title/main-menu loading added; hardware retest pending.
 - Save refresh at session start; stale bot state archived.
 
 Pending:
