@@ -165,6 +165,10 @@ def set_rtc(
         )
 
     profile = load_profile(data_dir, label)
+    if not profile.writable:
+        raise RtcError(
+            f"profile {label} is read-only; refusing RTC write"
+        )
     backups = profile_dir(data_dir, label) / "backups"
     backups.mkdir(parents=True, exist_ok=True)
     stamp = current.system_time.strftime("%Y%m%dT%H%M%SZ")

@@ -124,6 +124,12 @@ def sync_snapshot(
     profile = load_profile(data_dir, label)
     snapshot = Path(snapshot)
 
+    if not profile.writable:
+        raise SyncError(
+            f"profile {label} is read-only; refusing save sync. "
+            f"Snapshot kept at {snapshot}"
+        )
+
     data = stable_snapshot(snapshot, stable_seconds=stable_seconds)
     core, core_sha256 = _snapshot_core(data, snapshot)
 

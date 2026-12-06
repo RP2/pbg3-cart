@@ -44,6 +44,20 @@ def free_port() -> int:
         return int(sock.getsockname()[1])
 
 
+def install_checkpoint_plugin(config: Config) -> Path:
+    if config.pokebot is None:
+        raise BotError("pokebot is not configured")
+    source = Path(__file__).resolve().parents[1] / "plugins" / "pbg3_save_and_quit.py"
+    if not source.is_file():
+        raise BotError(f"checkpoint plugin not found: {source}")
+    target_dir = Path(config.pokebot) / "plugins"
+    target_dir.mkdir(parents=True, exist_ok=True)
+    target = target_dir / source.name
+    if not target.is_file() or target.read_bytes() != source.read_bytes():
+        shutil.copyfile(source, target)
+    return target
+
+
 def _write_atomic(path: Path, text: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_name(path.name + ".tmp")
@@ -65,6 +79,7 @@ def prepare_bot_profile(config: Config, profile: CartProfile) -> BotProfile:
     bot_root = Path(config.pokebot)
     if not (bot_root / "pokebot.py").is_file():
         raise BotError(f"pokebot.py not found under {bot_root}")
+    install_checkpoint_plugin(config)
 
     roms = bot_root / "roms"
     rom_path = roms / profile.rom_file

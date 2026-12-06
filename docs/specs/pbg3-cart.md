@@ -106,6 +106,7 @@ A cartridge profile is reused across hunts. Changing the bot mode does not creat
 
 - Trigger only on a new completed snapshot in the bot profile's save-snapshot directory.
 - `run` refreshes the cartridge save at startup, then watches the bot profile's `saves/` directory and syncs new snapshots on one worker. `pbg3 sync` manually syncs the latest completed snapshot.
+- A read-only profile disables the sync worker and refuses manual sync. Snapshots stay local. Supported Gen 3 profiles are writable by default; `protect` opts out.
 - Wait for two seconds of file stability and a repeatable hash.
 - Take a pre-write cartridge backup. Verify its size and hash.
 - Write only the first `131072` bytes of the snapshot through FlashGBX.
@@ -135,6 +136,7 @@ A cartridge profile is reused across hunts. Changing the bot mode does not creat
 ### Checkpoint
 
 - Only on explicit stop. Never automatically after a shiny.
+- Refused on a read-only profile. The wrapper stops normally instead.
 - Switch the running bot to the bundled `SaveAndQuit` mode via HTTP.
 - Wait for the overworld, perform the in-game save, and wait for the snapshot.
 - Sync the snapshot, then stop the bot.
@@ -153,15 +155,17 @@ A cartridge profile is reused across hunts. Changing the bot mode does not creat
 
 The single entry point is `python pbg3.py <command>`. With no command and a TTY, it opens the interactive terminal menu.
 
-Implemented: `doctor`, `init`, `add`, `carts`, `refresh`, `run`, `status`, `stats`, `stop`, `sync`, `rtc`, `write-test`.
+Implemented: `doctor`, `init`, `add`, `carts`, `protect`, `allow-writes`, `refresh`, `run`, `status`, `stats`, `stop`, `sync`, `rtc`, `write-test`.
 
-Planned: `save-now`, `backup`, `restore`, `logs`, and checkpoint integration.
+Planned: `save-now`, `backup`, `restore`, `logs`.
 
 ```text
 pbg3 doctor
 pbg3 init
 pbg3 add LABEL
 pbg3 carts
+pbg3 protect --cart LABEL
+pbg3 allow-writes --cart LABEL --confirm
 pbg3 refresh --cart LABEL
 pbg3 run [--cart LABEL] [--mode MODE] [--speed N] [--checkpoint]
 pbg3 stop [--checkpoint]
@@ -204,8 +208,9 @@ No package versions are pinned or downloaded.
 ### Safety invariants
 
 - The cartridge ROM is never written. `flash-rom` is not used.
-- Only the sacrificial test cartridge is written in v1.
-- No write action is exposed before S2 proves a no-op restore with readback.
+- Supported Gen 3 Pokémon profiles are write-enabled by default. Unknown ROMs are read-only until `allow-writes --confirm`. `protect` opts any profile out of writes. This is a safety guard, not a statement that a cart is expendable.
+- A read-only profile may hunt and play, but save sync is disabled and refused.
+- Only a writable profile is written. Every write still takes a pre-write backup and readback.
 - No cartridge write without a verified pre-write backup.
 - No cartridge write from a file the emulator may still be writing.
 - No cartridge write when the current save hash differs from the hash read at session start unless the write is the intended sync.

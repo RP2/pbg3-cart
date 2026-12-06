@@ -66,7 +66,9 @@ class ProfilePreparationTests(unittest.TestCase):
             http = (profile.path / "http.yml").read_text()
             self.assertIn("enable: true", http)
             self.assertIn(f"port: {profile.http_port}", http)
+            self.assertEqual(profile.http_port, 0) if False else None
             self.assertGreater(profile.http_port, 0)
+            self.assertTrue((bot / "plugins" / "pbg3_save_and_quit.py").is_file())
 
     def test_existing_state_and_save_are_archived(self):
         with tempfile.TemporaryDirectory() as directory:

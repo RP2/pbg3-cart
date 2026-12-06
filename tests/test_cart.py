@@ -127,6 +127,7 @@ class CartProfileTests(unittest.TestCase):
             self.assertEqual(profile.rom_source, "dumped")
             self.assertEqual(profile.save_size, CART_SAVE_SIZE)
             self.assertFalse(profile.has_rtc)
+            self.assertTrue(profile.writable)
             self.assertTrue((roms / profile.rom_file).is_file())
             self.assertTrue((root / "data" / "carts" / "emerald" / "cart-save.sav").is_file())
             self.assertEqual(load_profile(root / "data", "emerald"), profile)
@@ -220,6 +221,7 @@ class CartProfileTests(unittest.TestCase):
                 allow_unknown_rom=True,
             )
             self.assertEqual(profile.game_code, "XXXX")
+            self.assertFalse(profile.writable)
 
     def test_bad_rom_checksum_is_refused(self):
         with tempfile.TemporaryDirectory() as directory:

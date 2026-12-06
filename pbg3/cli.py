@@ -29,7 +29,14 @@ from .cart import (
     CartError,
     add_cart,
     list_profiles,
+    load_profile,
     refresh_profile_from_cart,
+    set_write_policy,
+)
+from .checkpoint import (
+    CheckpointError,
+    request_checkpoint,
+    wait_for_checkpoint,
 )
 from .config import ConfigError, detect_flashgbx, detect_pokebot, load_config, write_config
 from .doctor import exit_code, render, run_checks
@@ -75,6 +82,20 @@ def build_parser() -> argparse.ArgumentParser:
     )
 
     subparsers.add_parser("carts", help="list cartridge profiles")
+
+    protect = subparsers.add_parser("protect", help="mark a cartridge profile read-only")
+    protect.add_argument("--cart", required=True, help="cartridge profile label")
+
+    allow_writes = subparsers.add_parser(
+        "allow-writes",
+        help="enable verified writes for a cartridge profile",
+    )
+    allow_writes.add_argument("--cart", required=True, help="cartridge profile label")
+    allow_writes.add_argument(
+        "--confirm",
+        action="store_true",
+        help="confirm you have a backup and accept verified writes to this cartridge",
+    )
 
     refresh = subparsers.add_parser(
         "refresh",
@@ -130,6 +151,11 @@ def build_parser() -> argparse.ArgumentParser:
         "--no-wait",
         action="store_true",
         help="send the stop signal and return immediately",
+    )
+    stop_parser.add_argument(
+        "--checkpoint",
+        action="store_true",
+        help="run SaveAndQuit and wait for the in-game save to sync before stopping",
     )
 
     subparsers.add_parser("version", help="print the pbg3-cart version")
@@ -222,6 +248,7 @@ def cmd_add(args: argparse.Namespace) -> int:
     print(f"  ROM sha1:{profile.rom_sha1}")
     print(f"  save:    {profile.save_sha256} ({profile.save_size} bytes)")
     print(f"  RTC:     {'captured' if profile.has_rtc else 'not present'}")
+    print(f"  writes:  {'allowed' if profile.writable else 'read-only'}")
     return 0
 
 
@@ -246,10 +273,34 @@ def cmd_carts(args: argparse.Namespace) -> int:
         return 0
     for profile in profiles:
         game = profile.game_name or profile.game_title
+        policy = "writable" if profile.writable else "read-only"
         print(
             f"{profile.label:<16} {profile.game_code}  {game}  "
-            f"rom={profile.rom_sha1[:12]} ({profile.rom_source})"
+            f"rom={profile.rom_sha1[:12]} ({profile.rom_source})  [{policy}]"
         )
+    return 0
+
+
+def cmd_protect(args: argparse.Namespace) -> int:
+    config = load_config(args.config)
+    with SessionLock(config.data_dir, args.cart):
+        profile = set_write_policy(config.data_dir, args.cart, False)
+    print(f"{profile.label}: read-only")
+    return 0
+
+
+def cmd_allow_writes(args: argparse.Namespace) -> int:
+    if not args.confirm:
+        print(
+            "error: --confirm is required; this enables verified writes to this cartridge",
+            file=sys.stderr,
+        )
+        return 2
+    config = load_config(args.config)
+    with SessionLock(config.data_dir, args.cart):
+        profile = set_write_policy(config.data_dir, args.cart, True)
+    print(f"{profile.label}: verified writes enabled")
+    print("Every write takes a pre-write backup and readback. This does not make the cartridge expendable.")
     return 0
 
 
@@ -365,6 +416,7 @@ def cmd_run(args: argparse.Namespace) -> int:
         bot_profile = prepare_bot_profile(config, profile)
         speed, video = launch_settings(args.mode, args.speed)
         print(f"bot profile: {bot_profile.name} ({bot_profile.path})")
+        print(f"write policy: {'writable' if profile.writable else 'read-only'}")
         print(f"HTTP: http://127.0.0.1:{bot_profile.http_port}/emulator")
         print(f"start: {args.mode} at {speed}x, video {'on' if video else 'off'}")
         bot_run = launch_bot(
@@ -411,23 +463,26 @@ def cmd_run(args: argparse.Namespace) -> int:
         )
         live_stats.start()
 
-        def sync_with_lock(path):
-            with CartLock(config.data_dir):
-                return sync_snapshot(
-                    config.data_dir,
-                    args.cart,
-                    backend,
-                    path,
-                    status=lambda message: print(f"  [sync] {message}...", flush=True),
-                )
+        if profile.writable:
+            def sync_with_lock(path):
+                with CartLock(config.data_dir):
+                    return sync_snapshot(
+                        config.data_dir,
+                        args.cart,
+                        backend,
+                        path,
+                        status=lambda message: print(f"  [sync] {message}...", flush=True),
+                    )
 
-        service = SyncService(
-            bot_profile.path / "saves",
-            sync_with_lock,
-            log=lambda message: print(f"[sync] {message}", flush=True),
-        )
-        service.start()
-        print(f"watching saves: {bot_profile.path / 'saves'}")
+            service = SyncService(
+                bot_profile.path / "saves",
+                sync_with_lock,
+                log=lambda message: print(f"[sync] {message}", flush=True),
+            )
+            service.start()
+            print(f"watching saves: {bot_profile.path / 'saves'}")
+        else:
+            print("read-only profile: save sync disabled; snapshots stay local")
         print("cartridge only needed for save sync; safe to disconnect while hunting")
         print("running; Ctrl+C or 'pbg3 stop' to stop")
         bot_run.process.wait()
@@ -463,6 +518,7 @@ def cmd_refresh(args: argparse.Namespace) -> int:
     print(f"  game:  {profile.game_name or profile.game_title} ({profile.game_code})")
     print(f"  save:  {profile.save_sha256} ({profile.save_size} bytes)")
     print(f"  RTC:   {'captured' if profile.has_rtc else 'not present'}")
+    print(f"  writes:{' allowed' if profile.writable else ' read-only'}")
     return 0
 
 
@@ -474,6 +530,10 @@ def cmd_sync(args: argparse.Namespace) -> int:
     if config.pokebot is None:
         print("error: pokebot not configured; run pbg3 init", file=sys.stderr)
         return 2
+    profile = load_profile(config.data_dir, args.cart)
+    if not profile.writable:
+        print("error: profile is read-only; refusing save sync", file=sys.stderr)
+        return 1
     saves_dir = config.pokebot / "profiles" / f"pbg3-{args.cart}" / "saves"
     snapshot = latest_snapshot(saves_dir)
     if snapshot is None:
@@ -587,6 +647,40 @@ def cmd_stop(args: argparse.Namespace) -> int:
         print("session wrapper is not alive; stale state")
         return 1
 
+    if args.checkpoint:
+        if args.no_wait:
+            print("error: --checkpoint cannot be combined with --no-wait", file=sys.stderr)
+            return 2
+        if config.pokebot is None:
+            print("error: pokebot not configured; run pbg3 init", file=sys.stderr)
+            return 2
+        if state.http_port is None:
+            print("error: session has no HTTP port", file=sys.stderr)
+            return 2
+        profile = load_profile(config.data_dir, state.label)
+        if not profile.writable:
+            print("profile is read-only; refusing checkpoint; stopping normally")
+        else:
+            saves_dir = config.pokebot / "profiles" / f"pbg3-{state.label}" / "saves"
+            before = (
+                {path.name for path in saves_dir.glob("*.sav")}
+                if saves_dir.is_dir()
+                else set()
+            )
+            try:
+                request_checkpoint(state.http_port)
+                snapshot = wait_for_checkpoint(
+                    config.data_dir,
+                    state.label,
+                    saves_dir,
+                    before,
+                    status=lambda message: print(f"  {message}...", flush=True),
+                )
+                print(f"checkpoint synced: {snapshot}")
+            except CheckpointError as error:
+                print(f"checkpoint failed: {error}")
+                print("stopping without a checkpoint write")
+
     os.kill(state.wrapper_pid, signal.SIGTERM)
     print(f"stop requested for {state.label} (pid {state.wrapper_pid})")
     if args.no_wait:
@@ -626,6 +720,10 @@ def main(argv: list[str] | None = None) -> int:
             return cmd_add(args)
         if args.command == "carts":
             return cmd_carts(args)
+        if args.command == "protect":
+            return cmd_protect(args)
+        if args.command == "allow-writes":
+            return cmd_allow_writes(args)
         if args.command == "refresh":
             return cmd_refresh(args)
         if args.command == "write-test":
@@ -645,7 +743,7 @@ def main(argv: list[str] | None = None) -> int:
     except ConfigError as error:
         print(f"error: {error}", file=sys.stderr)
         return 2
-    except (CartError, FlashGBXError, WriteTestError, RtcError, BotError, SyncError, SessionError) as error:
+    except (CartError, FlashGBXError, WriteTestError, RtcError, BotError, SyncError, SessionError, CheckpointError) as error:
         print(f"error: {error}", file=sys.stderr)
         return 1
     except KeyboardInterrupt:

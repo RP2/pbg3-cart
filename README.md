@@ -44,6 +44,8 @@ python pbg3.py sync --cart emerald
 python pbg3.py rtc --cart emerald
 ```
 
+Supported Gen 3 Pokémon profiles are write-enabled by default. Every write still takes a pre-write backup and readback. Use `protect` to make a profile read-only; `allow-writes --confirm` re-enables verified writes, including for unknown ROMs.
+
 `pbg3.py` is the single entry point. The console script `pbg3` is also available if you install the project into `.venv`, but it is not required.
 
 ## What works
@@ -54,17 +56,20 @@ python pbg3.py rtc --cart emerald
 - Bot launch at the selected speed, with Manual starting at 1× and video on.
 - Session lock, `status`, and graceful `stop`.
 - Verified no-op write test, pre-write backups, and readback checks.
+- Supported Gen 3 Pokémon profiles are write-enabled by default; unknown ROMs stay read-only until explicitly enabled.
+- Every write takes a pre-write backup and readback. `protect` makes a profile read-only.
 - RTC status and explicit RTC correction.
 - Save watcher with core-only writes, readback verification, and rolling backups.
 - Live terminal stats every 5s and a `[SHINY]` summary with the completed phase count.
 - `stats` command for the current phase and recent shiny entries.
 - Real shiny save sync verified on the sacrificial cartridge, with pre-write backup and readback.
+- `SaveAndQuit` checkpoint code and `stop --checkpoint`; hardware test pending.
 - Automatic cart refresh at `run` start; stale bot state is archived.
 
 Pending:
 
+- Checkpoint hardware test on a writable cartridge.
 - Full hardware smoke: abort paths, removal, and soak.
-- `SaveAndQuit` checkpoint mode.
 - Shiny stop-without-save warning and duplicate suppression.
 - Save fingerprint and multi-cart safety.
 - `backup`, `restore`, and `logs` commands.
@@ -74,6 +79,7 @@ Pending:
 - Every write is preceded by a verified cartridge backup.
 - Every save write is read back and hash-checked.
 - Any mismatch aborts and leaves the cartridge as it was.
+- Supported Gen 3 Pokémon profiles are write-enabled by default. Unknown ROMs are read-only until `allow-writes --confirm`. `protect` makes any profile read-only. Every write takes a pre-write backup and readback.
 - The cartridge ROM is never written. Only `backup-rom` is used.
 - Sync writes the 128 KiB save core only. The RTC trailer is not written during sync.
 - RTC correction is explicit and uses `--confirm`.

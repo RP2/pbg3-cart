@@ -6,6 +6,7 @@ from threading import Event
 from types import SimpleNamespace
 
 from pbg3.rtc import rtc_trailer_from_datetime
+from pbg3.cart import set_write_policy
 from pbg3.saves import BOT_SAVE_SIZE, sha256_bytes
 from pbg3.sync import (
     SyncError,
@@ -184,6 +185,25 @@ class SyncSnapshotTests(unittest.TestCase):
                     snapshot,
                     stable_seconds=0.05,
                 )
+
+    def test_read_only_profile_refuses_sync(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            data_dir = root / "data"
+            old_core = make_save()
+            make_profile(data_dir, old_core)
+            set_write_policy(data_dir, "emerald", False)
+            (data_dir / "carts" / "emerald" / "cart-save.sav").write_bytes(
+                make_cart_save(old_core)
+            )
+            new_core = bytes((byte + 1) & 0xFF for byte in old_core)
+            snapshot = root / "snapshot.sav"
+            snapshot.write_bytes(make_cart_save(new_core))
+            backend = FakeSyncBackend(make_cart_save(old_core))
+
+            with self.assertRaises(SyncError):
+                sync_snapshot(data_dir, "emerald", backend, snapshot, stable_seconds=0.05)
+            self.assertEqual(backend.restore_calls, 0)
 
 
 class SyncServiceTests(unittest.TestCase):

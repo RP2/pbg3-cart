@@ -38,6 +38,10 @@ An exclusive lock held for the lifetime of a cartridge-backed command. Prevents 
 
 A short-lived lock around one FlashGBX read or write. Serializes cartridge access between a running session, sync, and read-only checks such as `rtc` status.
 
+## Write policy
+
+A per-cartridge profile setting. Supported Gen 3 Pokémon profiles are write-enabled by default; unknown ROMs are read-only until `allow-writes --confirm`. `protect` makes a profile read-only. Every write still takes a pre-write backup and readback.
+
 ## Cartridge identity
 
 The stable identity of a specific cartridge. Derived from a save fingerprint plus a user-assigned label. ROM hash alone is insufficient because two cartridges of the same game share it.

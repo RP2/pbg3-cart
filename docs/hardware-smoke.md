@@ -8,6 +8,7 @@ Release gate. Run against a real GBxCart RW and a test cartridge you own. Do not
 - GBxCart RW connected; `python pbg3.py doctor` sees it.
 - Test GBA cartridge you own, with a supported English Gen 3 game and a save you can replace.
 - A second backup of the save, stored outside the test machine.
+- A supported Gen 3 cartridge profile is write-enabled by default. `protect` can make it read-only. Every write still takes a pre-write backup and readback.
 - A verified pre-write backup before any destructive step.
 
 ## Test cases

@@ -50,10 +50,12 @@ Implemented:
 - `doctor`, `init`, cart profiles, cached ROM reuse.
 - Read-only cartridge probe with GBA guardrails.
 - Bot profile import, GUI launch, session lock, status, stats, stop.
+- Supported Gen 3 Pokémon profiles are write-enabled by default; unknown ROMs are read-only until explicitly enabled. `protect` opts out.
 - No-op write proof with backup and readback.
 - RTC status and explicit correction.
 - Save watcher, core-only sync, readback verification, rolling backups.
 - Real shiny save sync on the sacrificial cartridge.
+- `SaveAndQuit` checkpoint code; hardware test pending.
 - Save refresh at session start; stale bot state archived.
 
 Pending:

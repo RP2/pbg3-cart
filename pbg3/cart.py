@@ -70,6 +70,7 @@ class CartProfile:
     save_size: int
     has_rtc: bool
     last_synced_sha256: str
+    writable: bool = False
     schema: int = 1
 
     def to_dict(self) -> dict:
@@ -94,6 +95,7 @@ class CartProfile:
                 save_size=int(data["save_size"]),
                 has_rtc=bool(data.get("has_rtc", False)),
                 last_synced_sha256=str(data["last_synced_sha256"]),
+                writable=bool(data.get("writable", False)),
                 schema=int(data.get("schema", 1)),
             )
         except (KeyError, TypeError, ValueError) as error:
@@ -188,6 +190,13 @@ def write_profile(profile: CartProfile, data_dir: Path) -> Path:
     temporary.write_text(json.dumps(profile.to_dict(), indent=2, sort_keys=True) + "\n", encoding="utf-8")
     os.replace(temporary, path)
     return path
+
+
+def set_write_policy(data_dir: Path, label: str, writable: bool) -> CartProfile:
+    profile = load_profile(data_dir, label)
+    updated = replace(profile, writable=writable)
+    write_profile(updated, data_dir)
+    return updated
 
 
 def load_profile(data_dir: Path, label: str) -> CartProfile:
@@ -461,6 +470,7 @@ def add_cart(
                 save_size=len(save_data),
                 has_rtc=has_rtc,
                 last_synced_sha256=save_sha256,
+                writable=rom_header.is_supported,
             )
             write_profile(profile, data_dir)
         except Exception:

@@ -51,6 +51,11 @@ def write_test(
     profile = load_profile(data_dir, label)
     if profile.platform != "gba":
         raise WriteTestError(f"profile {label} is not a GBA profile")
+    if confirm and not profile.writable:
+        raise WriteTestError(
+            f"profile {label} is read-only; run pbg3 allow-writes --cart {label} --confirm "
+            "to enable verified writes"
+        )
 
     info_result = backend.info()
     if not getattr(info_result, "ok", True):

@@ -4,6 +4,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
 
+from pbg3.cart import set_write_policy
 from pbg3.rtc import (
     RtcError,
     read_rtc_status,
@@ -178,6 +179,18 @@ class RtcWriteTests(unittest.TestCase):
             with self.assertRaises(RtcError):
                 set_rtc(data_dir, "emerald", backend, confirm=True)
             self.assertEqual(backend.restore_calls, 1)
+
+    def test_rtc_write_refused_on_read_only_profile(self):
+        with tempfile.TemporaryDirectory() as directory:
+            data_dir = Path(directory)
+            core = make_save()
+            make_profile(data_dir, core)
+            set_write_policy(data_dir, "emerald", False)
+            backend = FakeRtcBackend(core, datetime.now() - timedelta(days=1))
+
+            with self.assertRaises(RtcError):
+                set_rtc(data_dir, "emerald", backend, confirm=True)
+            self.assertEqual(backend.restore_calls, 0)
 
 
 if __name__ == "__main__":

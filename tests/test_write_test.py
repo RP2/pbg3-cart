@@ -4,7 +4,7 @@ from datetime import datetime
 from pathlib import Path
 from types import SimpleNamespace
 
-from pbg3.cart import CartProfile, write_profile
+from pbg3.cart import CartProfile, set_write_policy, write_profile
 from pbg3.saves import sha256_bytes
 from pbg3.write_test import WriteTestError, write_test
 from tests.test_cart import make_info, make_save, make_save_with_rtc
@@ -27,6 +27,7 @@ def make_profile(data_dir: Path, core: bytes, game_code: str = "BPEE", revision:
         save_size=len(make_save_with_rtc()),
         has_rtc=True,
         last_synced_sha256=sha256_bytes(core),
+        writable=True,
     )
     write_profile(profile, data_dir)
     return profile
@@ -108,6 +109,17 @@ class WriteTestTests(unittest.TestCase):
                 write_test(data_dir, "emerald", backend, confirm=True)
             self.assertEqual(backend.restore_calls, 1)
             self.assertTrue(any((data_dir / "carts" / "emerald" / "backups").iterdir()))
+
+    def test_confirm_refused_on_read_only_profile(self):
+        with tempfile.TemporaryDirectory() as directory:
+            data_dir = Path(directory)
+            make_profile(data_dir, make_save())
+            set_write_policy(data_dir, "emerald", False)
+            backend = FakeWriteBackend(make_save_with_rtc())
+
+            with self.assertRaises(WriteTestError):
+                write_test(data_dir, "emerald", backend, confirm=True)
+            self.assertEqual(backend.restore_calls, 0)
 
     def test_wrong_cart_is_refused(self):
         with tempfile.TemporaryDirectory() as directory:
