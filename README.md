@@ -114,8 +114,8 @@ Not supported: live cartridge RAM access, input injection on real hardware, para
 - Existing pokebot-gen3 install and its `.venv`; existing FlashGBX AppImage.
 - FlashGBX subprocess for all cartridge I/O. Every action is a fresh CLI connection that explicitly selects AGB mode.
 - pokebot GUI subprocess; not headless.
-- Small pokebot plugin for the planned `SaveAndQuit` mode.
-- HTTP polling for health, status, and the planned shiny handoff.
+- Small pokebot plugin for the `SaveAndQuit` checkpoint mode.
+- HTTP polling for health, status, live stats, and shiny log detection.
 - Save normalization: cartridge saves are 128 KiB; pokebot/mGBA saves are 128 KiB plus a 16-byte RTC trailer.
 
 No fork of pokebot. No reimplementation of FlashGBX or mGBA. No runtime downloader or updater in v1.
