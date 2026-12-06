@@ -5,10 +5,12 @@ from __future__ import annotations
 import argparse
 import os
 import sys
+import time
 from pathlib import Path
 
 from . import __version__
-from .cart import CartError, add_cart, list_profiles
+from .bot import BotError, launch_bot, prepare_bot_profile, stop_bot, wait_for_http
+from .cart import CartError, add_cart, list_profiles, load_profile
 from .config import ConfigError, detect_flashgbx, detect_pokebot, load_config, write_config
 from .doctor import exit_code, render, run_checks
 from .flashgbx import FlashGBX, FlashGBXError
@@ -60,6 +62,22 @@ def build_parser() -> argparse.ArgumentParser:
         "--confirm",
         action="store_true",
         help="write the RTC from system time when it is out of tolerance",
+    )
+
+    run_parser = subparsers.add_parser("run", help="prepare and launch a pokebot session")
+    run_parser.add_argument("--cart", required=True, help="cartridge profile label")
+    run_parser.add_argument("--mode", default="Manual", help="initial bot mode")
+    run_parser.add_argument(
+        "--speed",
+        type=int,
+        default=0,
+        choices=[0, 1, 2, 3, 4, 8, 16, 32],
+        help="emulation speed; 0 is unthrottled",
+    )
+    run_parser.add_argument(
+        "--smoke",
+        action="store_true",
+        help="wait for HTTP health, print status, then stop",
     )
 
     subparsers.add_parser("version", help="print the pbg3-cart version")
@@ -250,6 +268,41 @@ def cmd_rtc(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_run(args: argparse.Namespace) -> int:
+    config = load_config(args.config)
+    if config.pokebot is None:
+        print("error: pokebot not configured; run pbg3 init", file=sys.stderr)
+        return 2
+    profile = load_profile(config.data_dir, args.cart)
+    bot_profile = prepare_bot_profile(config, profile)
+    print(f"bot profile: {bot_profile.name} ({bot_profile.path})")
+    print(f"HTTP: http://127.0.0.1:{bot_profile.http_port}/emulator")
+    bot_run = launch_bot(config, bot_profile, mode=args.mode, speed=args.speed)
+    print(f"log: {bot_run.log_path}")
+    try:
+        data = wait_for_http(bot_run)
+        game = data.get("game", {}) if isinstance(data.get("game"), dict) else {}
+        print(f"mode: {data.get('bot_mode')}")
+        print(f"fps: {data.get('current_fps')}")
+        print(f"game: {game.get('name')}")
+        if args.smoke:
+            time.sleep(3)
+            stop_bot(bot_run)
+            print("stopped (smoke); no cartridge write")
+            return 0
+        print("running; Ctrl+C to stop")
+        bot_run.process.wait()
+        print(f"bot exited with {bot_run.process.returncode}")
+        return 0
+    except KeyboardInterrupt:
+        stop_bot(bot_run)
+        print("\nstopped")
+        return 130
+    except BotError:
+        stop_bot(bot_run)
+        raise
+
+
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
 
@@ -270,10 +323,12 @@ def main(argv: list[str] | None = None) -> int:
             return cmd_write_test(args)
         if args.command == "rtc":
             return cmd_rtc(args)
+        if args.command == "run":
+            return cmd_run(args)
     except ConfigError as error:
         print(f"error: {error}", file=sys.stderr)
         return 2
-    except (CartError, FlashGBXError, WriteTestError, RtcError) as error:
+    except (CartError, FlashGBXError, WriteTestError, RtcError, BotError) as error:
         print(f"error: {error}", file=sys.stderr)
         return 1
     except KeyboardInterrupt:

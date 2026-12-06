@@ -54,3 +54,6 @@ states/
 .idea/
 .vscode/
 *.swp
+
+# Reference checkouts and temporary links (never commit symlinks)
+/.ref-*

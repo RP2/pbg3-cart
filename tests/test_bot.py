@@ -1,0 +1,145 @@
+import json
+import subprocess
+import tempfile
+import threading
+import unittest
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+from pbg3.bot import (
+    BotError,
+    BotProfile,
+    BotRun,
+    free_port,
+    prepare_bot_profile,
+    stop_bot,
+    wait_for_http,
+)
+from pbg3.cart import load_profile
+from pbg3.config import Config
+from tests.test_cart import make_save_with_rtc
+from tests.test_rom import make_rom
+from tests.test_write_test import make_profile
+
+
+def make_config(root: Path) -> tuple[Config, Path, Path]:
+    bot = root / "pokebot"
+    (bot / "profiles").mkdir(parents=True)
+    (bot / "roms").mkdir()
+    (bot / ".venv" / "bin").mkdir(parents=True)
+    (bot / "pokebot.py").write_text("")
+    (bot / ".venv" / "bin" / "python").write_text("")
+    (bot / "roms" / "Pokemon - Emerald Version (USA, Europe).gba").write_bytes(make_rom())
+
+    data_dir = root / "data"
+    make_profile(data_dir, make_save_with_rtc()[:0x20000])
+    cart_dir = data_dir / "carts" / "emerald"
+    cart_dir.mkdir(parents=True, exist_ok=True)
+    (cart_dir / "cart-save.sav").write_bytes(make_save_with_rtc())
+
+    config = Config(
+        flashgbx=None,
+        pokebot=bot,
+        config_path=root / "config.toml",
+        data_dir=data_dir,
+    )
+    return config, bot, data_dir
+
+
+class ProfilePreparationTests(unittest.TestCase):
+    def test_prepares_metadata_save_and_http(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            config, bot, _ = make_config(root)
+            profile = prepare_bot_profile(config, load_profile(config.data_dir, "emerald"))
+
+            self.assertEqual(profile.name, "pbg3-emerald")
+            metadata = (profile.path / "metadata.yml").read_text()
+            self.assertIn("game_code: BPE", metadata)
+            self.assertIn("language: E", metadata)
+            self.assertEqual(
+                (profile.path / "current_save.sav").read_bytes(),
+                make_save_with_rtc(),
+            )
+            http = (profile.path / "http.yml").read_text()
+            self.assertIn("enable: true", http)
+            self.assertIn(f"port: {profile.http_port}", http)
+            self.assertGreater(profile.http_port, 0)
+
+    def test_existing_state_and_save_are_archived(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            config, _, _ = make_config(root)
+            profile = load_profile(config.data_dir, "emerald")
+            target = config.pokebot / "profiles" / "pbg3-emerald"
+            target.mkdir(parents=True)
+            (target / "current_state.ss1").write_bytes(b"old state")
+            (target / "current_save.sav").write_bytes(b"old save")
+
+            prepare_bot_profile(config, profile)
+
+            archived = sorted((target / "archived").iterdir())
+            self.assertEqual(len(archived), 2)
+            self.assertEqual((target / "current_save.sav").read_bytes(), make_save_with_rtc())
+
+    def test_missing_rom_is_an_error(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            config, bot, _ = make_config(root)
+            (bot / "roms" / "Pokemon - Emerald Version (USA, Europe).gba").unlink()
+
+            with self.assertRaises(BotError):
+                prepare_bot_profile(config, load_profile(config.data_dir, "emerald"))
+
+
+class HttpHealthTests(unittest.TestCase):
+    def test_wait_for_http_reads_emulator(self):
+        class Handler(BaseHTTPRequestHandler):
+            def do_GET(self):
+                body = json.dumps({"bot_mode": "Manual", "current_fps": 60}).encode()
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def log_message(self, *args):
+                pass
+
+        server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            class FakeProcess:
+                def poll(self):
+                    return None
+
+            bot_profile = BotProfile(
+                name="pbg3-emerald",
+                path=Path("."),
+                http_port=server.server_address[1],
+                rom_file="rom.gba",
+            )
+            run = BotRun(process=FakeProcess(), profile=bot_profile, log_path=Path("/dev/null"))
+            data = wait_for_http(run, timeout=5)
+            self.assertEqual(data["bot_mode"], "Manual")
+        finally:
+            server.shutdown()
+            server.server_close()
+            thread.join(timeout=2)
+
+    def test_stop_bot_terminates_process(self):
+        process = subprocess.Popen(["sleep", "60"], start_new_session=True)
+        bot_profile = BotProfile(
+            name="pbg3-emerald",
+            path=Path("."),
+            http_port=free_port(),
+            rom_file="rom.gba",
+        )
+        run = BotRun(process=process, profile=bot_profile, log_path=Path("/dev/null"))
+        stop_bot(run, timeout=5)
+        self.assertIsNotNone(process.poll())
+
+
+if __name__ == "__main__":
+    unittest.main()
