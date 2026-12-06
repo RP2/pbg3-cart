@@ -66,7 +66,7 @@ Release gate. Run against a real GBxCart RW and a test cartridge you own. Do not
 - Expected: `current_state.ss1` and `current_save.sav` are never used as sync input.
 - Expected: safe to disconnect during a hunt; a failed sync keeps the snapshot for retry.
 
-### 8. Checkpoint (pending implementation)
+### 8. Checkpoint (core checkpoint passed; abort timeout pending)
 
 - Run a grind mode that does not save in-game.
 - Stop with checkpoint.
