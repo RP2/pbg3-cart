@@ -1,5 +1,6 @@
 import tempfile
 import unittest
+from datetime import datetime
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -85,11 +86,13 @@ class CartInfoTests(unittest.TestCase):
         self.assertEqual(info.revision, 0)
         self.assertEqual(info.rom_size, 16 * 1024 * 1024)
         self.assertTrue(info.has_rtc)
+        self.assertEqual(info.rtc_time, datetime(2026, 12, 6, 10, 0, 0))
         self.assertEqual(info.platform, "Game Boy Advance")
 
     def test_rtc_not_available(self):
         info = parse_flashgbx_info(make_info(rtc="Not available"))
         self.assertFalse(info.has_rtc)
+        self.assertIsNone(info.rtc_time)
 
     def test_rejects_dmg_platform(self):
         with self.assertRaises(CartError):

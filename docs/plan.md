@@ -196,6 +196,12 @@ Acceptance:
 - S4/S5: reader + sacrificial Emerald, real save writes.
 - S7: read Ruby, Sapphire, Emerald, FireRed/LeafGreen; write Emerald only.
 
+## RTC correction
+
+- Status command reports cart RTC vs system time; FireRed/LeafGreen refused.
+- `--confirm` takes a pre-write backup, verifies the save core, writes the identical core plus a corrected RTC trailer, and verifies both on readback.
+- No silent RTC writes. Implemented alongside S2.
+
 ## Risks
 
 | Risk | Impact | Mitigation |

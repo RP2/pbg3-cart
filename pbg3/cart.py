@@ -48,6 +48,7 @@ class CartInfo:
     revision: int
     rom_size: int | None
     has_rtc: bool
+    rtc_time: datetime | None
     save_type: str
     platform: str
 
@@ -146,8 +147,13 @@ def parse_flashgbx_info(text: str) -> CartInfo:
     save_type = save_type_match.group(1).strip() if save_type_match else ""
 
     rtc_match = _FLASHGBX_RTC.search(text)
-    rtc = rtc_match.group(1).strip().lower() if rtc_match else ""
-    has_rtc = bool(rtc) and "not available" not in rtc
+    rtc_text = rtc_match.group(1).strip() if rtc_match else ""
+    rtc_time = None
+    try:
+        rtc_time = datetime.strptime(rtc_text, "%Y-%m-%d %H:%M:%S")
+    except ValueError:
+        pass
+    has_rtc = rtc_time is not None
 
     return CartInfo(
         game_name=game_name,
@@ -155,6 +161,7 @@ def parse_flashgbx_info(text: str) -> CartInfo:
         revision=revision,
         rom_size=rom_size,
         has_rtc=has_rtc,
+        rtc_time=rtc_time,
         save_type=save_type,
         platform=platform,
     )

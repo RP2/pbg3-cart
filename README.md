@@ -54,6 +54,8 @@ pbg3 run --cart emerald --mode "Static Soft Resets" --speed 0
 pbg3 status
 pbg3 stop [--checkpoint]
 pbg3 sync
+pbg3 rtc --cart emerald
+pbg3 rtc --cart emerald --confirm
 ```
 
 ## Architecture

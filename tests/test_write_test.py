@@ -1,5 +1,6 @@
 import tempfile
 import unittest
+from datetime import datetime
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -9,7 +10,7 @@ from pbg3.write_test import WriteTestError, write_test
 from tests.test_cart import make_info, make_save, make_save_with_rtc
 
 
-def make_profile(data_dir: Path, core: bytes) -> CartProfile:
+def make_profile(data_dir: Path, core: bytes, game_code: str = "BPEE", revision: int = 0) -> CartProfile:
     profile = CartProfile(
         label="emerald",
         created_at="2026-12-06T00:00:00+00:00",
@@ -17,11 +18,11 @@ def make_profile(data_dir: Path, core: bytes) -> CartProfile:
         rom_sha1="f" * 40,
         rom_file="Pokemon - Emerald Version (USA, Europe).gba",
         rom_source="cached",
-        game_code="BPEE",
+        game_code=game_code,
         game_title="POKEMON EMER",
         game_name="Pokemon Emerald (USA, Europe)",
         maker_code="01",
-        revision=0,
+        revision=revision,
         save_sha256=sha256_bytes(core),
         save_size=len(make_save_with_rtc()),
         has_rtc=True,

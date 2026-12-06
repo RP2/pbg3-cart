@@ -115,6 +115,15 @@ A cartridge profile is reused across hunts. Changing the bot mode does not creat
 - Never sync `current_state.ss1` or a file the emulator may still be writing.
 - Serialize cartridge I/O through one queue. One FlashGBX process at a time.
 
+### RTC correction
+
+- Read the cartridge RTC from FlashGBX `info` and from the 16-byte save trailer.
+- Ruby, Sapphire, and Emerald have an RTC. FireRed and LeafGreen do not; refuse RTC commands for them.
+- Warn when the RTC is unavailable (battery dry) or more than 5 minutes off system time.
+- Never correct silently. `pbg3 rtc --cart LABEL` only reports. `--confirm` performs the write.
+- The CLI has no RTC-only action. A confirmed correction takes a pre-write backup, verifies the save core, writes the identical core plus a corrected RTC trailer, then reads back and verifies both core and RTC.
+- A confirmed RTC correction consumes one flash write cycle. The pre-write backup is never pruned automatically.
+
 ### Checkpoint
 
 - Only on explicit stop. Never automatically after a shiny.
@@ -145,6 +154,7 @@ pbg3 status [--json]
 pbg3 sync
 pbg3 backup [--out FILE]
 pbg3 restore FILE
+pbg3 rtc --cart LABEL [--confirm]
 pbg3 logs
 ```
 

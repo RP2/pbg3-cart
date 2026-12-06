@@ -12,6 +12,7 @@ from .cart import CartError, add_cart, list_profiles
 from .config import ConfigError, detect_flashgbx, detect_pokebot, load_config, write_config
 from .doctor import exit_code, render, run_checks
 from .flashgbx import FlashGBX, FlashGBXError
+from .rtc import RtcError, read_rtc_status, set_rtc
 from .write_test import WriteTestError, write_test
 
 
@@ -51,6 +52,14 @@ def build_parser() -> argparse.ArgumentParser:
         "--confirm",
         action="store_true",
         help="actually restore the identical core; without this only the backup is made",
+    )
+
+    rtc_parser = subparsers.add_parser("rtc", help="inspect or set the cartridge RTC")
+    rtc_parser.add_argument("--cart", required=True, help="cartridge profile label")
+    rtc_parser.add_argument(
+        "--confirm",
+        action="store_true",
+        help="write the RTC from system time when it is out of tolerance",
     )
 
     subparsers.add_parser("version", help="print the pbg3-cart version")
@@ -197,6 +206,50 @@ def cmd_write_test(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_rtc(args: argparse.Namespace) -> int:
+    config = load_config(args.config)
+    if config.flashgbx is None:
+        print("error: FlashGBX not configured; run pbg3 init", file=sys.stderr)
+        return 2
+    backend = FlashGBX(config.flashgbx, config.data_dir)
+    status = read_rtc_status(config.data_dir, args.cart, backend)
+    print(f"cart: {status.label} ({status.game_code})")
+    if not status.has_rtc_game:
+        print("RTC: this game has no RTC")
+        return 0
+
+    cart_time = status.cart_time.isoformat(sep=" ") if status.cart_time else "not available"
+    print(f"cart RTC: {cart_time}")
+    print(f"system:   {status.system_time.isoformat(sep=' ')}")
+    if status.delta_seconds is not None:
+        print(f"delta:    {status.delta_seconds:+d} seconds")
+    if not status.needs_set:
+        print("RTC: within tolerance")
+        return 0
+
+    print("RTC: needs set")
+    if not args.confirm:
+        print("re-run with --confirm to write the RTC from system time")
+        return 0
+
+    result = set_rtc(
+        config.data_dir,
+        args.cart,
+        backend,
+        confirm=True,
+        status=lambda message: print(f"  {message}...", flush=True),
+    )
+    if not result.wrote:
+        print("RTC already within tolerance; no write performed")
+        return 0
+    print(f"pre-write backup: {result.backup_path}")
+    print(f"RTC set to: {result.target_time.isoformat(sep=' ')}")
+    if result.readback_time is not None:
+        print(f"readback:   {result.readback_time.isoformat(sep=' ')}")
+    print("RTC write verified")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
 
@@ -215,10 +268,12 @@ def main(argv: list[str] | None = None) -> int:
             return cmd_carts(args)
         if args.command == "write-test":
             return cmd_write_test(args)
+        if args.command == "rtc":
+            return cmd_rtc(args)
     except ConfigError as error:
         print(f"error: {error}", file=sys.stderr)
         return 2
-    except (CartError, FlashGBXError, WriteTestError) as error:
+    except (CartError, FlashGBXError, WriteTestError, RtcError) as error:
         print(f"error: {error}", file=sys.stderr)
         return 1
     except KeyboardInterrupt:

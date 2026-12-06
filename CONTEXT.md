@@ -50,6 +50,10 @@ pokebot's own profile directory. Contains `metadata.yml`, `current_save.sav`, `c
 
 A pokebot automation mode selected at session start or in the GUI. It is not tied to the cartridge profile. Changing modes does not create a new cartridge or bot profile.
 
+## Cartridge RTC
+
+The real-time clock registers in the cartridge, used by Ruby, Sapphire, and Emerald for time-based events. FireRed and LeafGreen have no RTC. A wrong or battery-dry RTC is corrected only on explicit request.
+
 ## Hunt
 
 A session or phase targeting a specific Pokémon or objective, implemented by a bot mode. Multiple hunts can reuse the same bot profile and cartridge profile.
