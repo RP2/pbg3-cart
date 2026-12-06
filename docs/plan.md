@@ -181,14 +181,15 @@ Acceptance:
 Deliverables:
 
 - Save fingerprint from trainer data.
-- Fingerprint mismatch refusal and relabel path.
-- Multi-cart profiles, backup pruning, better errors, docs.
+- Fingerprint mismatch refusal and new-game refusal.
+- Multi-cart profiles, backup pruning, `backup`, `restore`, `logs`, better errors.
 
 Acceptance:
 
 - Two cartridges of the same game are distinct.
 - Wrong cartridge for a profile is refused.
-- Hardware smoke checklist passes on the sacrificial Emerald.
+- Restore requires `--confirm`, a matching fingerprint, a pre-write backup, and readback.
+- Hardware smoke checklist passes on writable test cartridges.
 
 ## Hardware schedule
 

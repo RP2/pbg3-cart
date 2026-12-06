@@ -42,6 +42,8 @@ python pbg3.py stats
 python pbg3.py stop
 python pbg3.py sync --cart emerald
 python pbg3.py rtc --cart emerald
+python pbg3.py backup --cart emerald
+python pbg3.py logs --tail 40
 ```
 
 Supported Gen 3 Pokémon profiles are write-enabled by default. Every write still takes a pre-write backup and readback. Use `protect` to make a profile read-only; `allow-writes --confirm` re-enables verified writes, including for unknown ROMs.
@@ -65,6 +67,7 @@ Supported Gen 3 Pokémon profiles are write-enabled by default. Every write stil
 - Stop-without-save warning when the latest synced save predates the shiny.
 - Stable save fingerprint from trainer ID, secret ID, and trainer name; wrong same-game carts and new games are refused.
 - `stats` command for the current phase and recent shiny entries.
+- `backup`, `restore`, and `logs` commands. Restore requires `--confirm`, a matching fingerprint, a pre-write backup, and readback.
 - Real shiny save sync verified on the sacrificial cartridge, with pre-write backup and readback.
 - `SaveAndQuit` checkpoint and `stop --checkpoint` verified on hardware. The mode is also available in the pokebot GUI dropdown. Cold-boot load handling was added and needs a retest.
 - Automatic cart refresh at `run` start; stale bot state is archived.
@@ -73,7 +76,6 @@ Pending:
 
 - Full hardware smoke: abort paths, removal, and soak.
 - Same-game second-cart hardware test.
-- `backup`, `restore`, and `logs` commands.
 
 ## Safety model
 
@@ -84,6 +86,7 @@ Pending:
 - The cartridge ROM is never written. Only `backup-rom` is used.
 - Sync writes the 128 KiB save core only. The RTC trailer is not written during sync.
 - RTC correction is explicit and uses `--confirm`.
+- `restore` is explicit, requires `--confirm`, a matching save fingerprint, a pre-write backup, and readback verification. It writes the save core only.
 - The cartridge is only needed at session start and during save sync. It is safe to disconnect while the bot is hunting; reconnect before saving or before `pbg3 sync`. Never disconnect during an active write.
 - `rtc` status is read-only and can run while a hunt is active. Cart writes are refused while a run owns the session.
 - Stale emulator states are archived, never silently discarded.

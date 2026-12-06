@@ -166,9 +166,7 @@ A cartridge profile is reused across hunts. Changing the bot mode does not creat
 
 The single entry point is `python pbg3.py <command>`. With no command and a TTY, it opens the interactive terminal menu.
 
-Implemented: `doctor`, `init`, `add`, `carts`, `protect`, `allow-writes`, `refresh`, `run`, `status`, `stats`, `stop`, `sync`, `rtc`, `write-test`.
-
-Planned: `save-now`, `backup`, `restore`, `logs`.
+Implemented: `doctor`, `init`, `add`, `carts`, `protect`, `allow-writes`, `refresh`, `run`, `status`, `stats`, `stop`, `sync`, `rtc`, `write-test`, `backup`, `restore`, `logs`.
 
 ```text
 pbg3 doctor
@@ -184,9 +182,9 @@ pbg3 status [--json]
 pbg3 stats
 pbg3 sync
 pbg3 backup [--out FILE]
-pbg3 restore FILE
+pbg3 restore FILE --confirm
+pbg3 logs [--tail N]
 pbg3 rtc --cart LABEL [--confirm]
-pbg3 logs
 ```
 
 `run` is a foreground supervisor. `stop` uses the session state file to send a graceful stop to the run process. Ctrl+C follows the same path. `--json` is supported on status and doctor.
@@ -223,6 +221,7 @@ No package versions are pinned or downloaded.
 - A read-only profile may hunt and play, but save sync is disabled and refused.
 - Only a writable profile is written. Every write still takes a pre-write backup and readback.
 - No cartridge write without a verified pre-write backup.
+- `restore` requires `--confirm`, a matching save fingerprint, a pre-write backup, and readback. It writes the 128 KiB save core only.
 - No cartridge write from a file the emulator may still be writing.
 - No cartridge write when the current save hash differs from the hash read at session start unless the write is the intended sync.
 - No cartridge write after readback mismatch.

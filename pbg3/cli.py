@@ -25,6 +25,7 @@ from .bot import (
     wait_for_fps,
     wait_for_http,
 )
+from .backup import BackupError, backup_cart, validate_restore_source
 from .cart import (
     CartError,
     add_cart,
@@ -113,6 +114,25 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="actually restore the identical core; without this only the backup is made",
     )
+
+    backup_parser = subparsers.add_parser("backup", help="back up the cartridge save")
+    backup_parser.add_argument("--cart", required=True, help="cartridge profile label")
+    backup_parser.add_argument("--out", type=Path, help="output file")
+
+    restore_parser = subparsers.add_parser(
+        "restore",
+        help="restore a save file to the cartridge with backup and readback",
+    )
+    restore_parser.add_argument("--cart", required=True, help="cartridge profile label")
+    restore_parser.add_argument("source", type=Path, help="save file to restore")
+    restore_parser.add_argument(
+        "--confirm",
+        action="store_true",
+        help="confirm the verified restore and flash write",
+    )
+
+    logs_parser = subparsers.add_parser("logs", help="list or tail session logs")
+    logs_parser.add_argument("--tail", type=int, help="print the last N lines of the newest log")
 
     rtc_parser = subparsers.add_parser("rtc", help="inspect or set the cartridge RTC")
     rtc_parser.add_argument("--cart", required=True, help="cartridge profile label")
@@ -281,6 +301,76 @@ def cmd_carts(args: argparse.Namespace) -> int:
             f"{profile.label:<16} {profile.game_code}  {game}  "
             f"rom={profile.rom_sha1[:12]} ({profile.rom_source})  [{policy}]{ident}"
         )
+    return 0
+
+
+def cmd_backup(args: argparse.Namespace) -> int:
+    config = load_config(args.config)
+    if config.flashgbx is None:
+        print("error: FlashGBX not configured; run pbg3 init", file=sys.stderr)
+        return 2
+    backend = FlashGBX(config.flashgbx, config.data_dir)
+    with CartLock(config.data_dir):
+        result = backup_cart(
+            config.data_dir,
+            args.cart,
+            backend,
+            out_path=args.out,
+            status=lambda message: print(f"  {message}...", flush=True),
+        )
+    print(f"backup: {result.path}")
+    print(f"core sha256: {result.core_sha256}")
+    return 0
+
+
+def cmd_restore(args: argparse.Namespace) -> int:
+    if not args.confirm:
+        print(
+            "error: --confirm is required; this writes a save file to the cartridge",
+            file=sys.stderr,
+        )
+        return 2
+    config = load_config(args.config)
+    if config.flashgbx is None:
+        print("error: FlashGBX not configured; run pbg3 init", file=sys.stderr)
+        return 2
+    backend = FlashGBX(config.flashgbx, config.data_dir)
+    with SessionLock(config.data_dir, args.cart), CartLock(config.data_dir):
+        validate_restore_source(config.data_dir, args.cart, args.source)
+        result = sync_snapshot(
+            config.data_dir,
+            args.cart,
+            backend,
+            args.source,
+            stable_seconds=0,
+            status=lambda message: print(f"  {message}...", flush=True),
+        )
+    print(f"source: {args.source}")
+    print(f"core sha256: {result.core_sha256}")
+    if not result.wrote:
+        print("cartridge already contains this save; no write performed")
+        return 0
+    print(f"pre-write backup: {result.pre_write_backup}")
+    print(f"rolling backup:   {result.rolling_backup}")
+    print("restore written and readback verified")
+    return 0
+
+
+def cmd_logs(args: argparse.Namespace) -> int:
+    config = load_config(args.config)
+    logs_dir = config.data_dir / "logs"
+    logs = sorted(logs_dir.glob("*.log")) if logs_dir.is_dir() else []
+    if not logs:
+        print("no logs")
+        return 0
+    if args.tail is None:
+        for path in logs:
+            print(path)
+        return 0
+    latest = max(logs, key=lambda path: path.stat().st_mtime)
+    lines = latest.read_text(encoding="utf-8", errors="replace").splitlines()
+    for line in lines[-max(0, args.tail) :]:
+        print(line)
     return 0
 
 
@@ -746,6 +836,12 @@ def main(argv: list[str] | None = None) -> int:
             return cmd_refresh(args)
         if args.command == "write-test":
             return cmd_write_test(args)
+        if args.command == "backup":
+            return cmd_backup(args)
+        if args.command == "restore":
+            return cmd_restore(args)
+        if args.command == "logs":
+            return cmd_logs(args)
         if args.command == "rtc":
             return cmd_rtc(args)
         if args.command == "run":
@@ -761,7 +857,7 @@ def main(argv: list[str] | None = None) -> int:
     except ConfigError as error:
         print(f"error: {error}", file=sys.stderr)
         return 2
-    except (CartError, FlashGBXError, WriteTestError, RtcError, BotError, SyncError, SessionError, CheckpointError) as error:
+    except (CartError, FlashGBXError, WriteTestError, RtcError, BotError, SyncError, SessionError, CheckpointError, BackupError) as error:
         print(f"error: {error}", file=sys.stderr)
         return 1
     except KeyboardInterrupt:

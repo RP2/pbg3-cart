@@ -35,7 +35,15 @@ Release gate. Run against a real GBxCart RW and a test cartridge you own. Do not
 - Expected: no write unless `--confirm` is passed.
 - `--confirm` writes the identical save core plus a corrected RTC trailer, then verifies readback.
 
-### 4. No-op write proof
+### 4. Backup and explicit restore
+
+- Run `python pbg3.py backup --cart LABEL`.
+- Expected: read-only backup file, size `131072` or `131088`, no cartridge write.
+- Run `python pbg3.py restore --cart LABEL FILE --confirm` with a save that matches the profile fingerprint.
+- Expected: pre-write backup, core written, readback verified, rolling backup created.
+- A mismatched fingerprint or missing `--confirm` must refuse.
+
+### 5. No-op write proof
 
 - Run `python pbg3.py write-test --cart LABEL`.
 - Expected: pre-write backup created and verified; no write.
@@ -43,7 +51,7 @@ Release gate. Run against a real GBxCart RW and a test cartridge you own. Do not
 - Expected: identical 128 KiB core restored, no RTC trailer written, readback matches.
 - Expected: this consumes one flash write cycle. Use the sacrificial cartridge.
 
-### 5. Read-only session
+### 6. Read-only session
 
 - Run `python pbg3.py run --cart LABEL --mode Manual --smoke`.
 - Expected: bot profile prepared, GUI launched at 1× with video on, HTTP health reached.
@@ -52,14 +60,14 @@ Release gate. Run against a real GBxCart RW and a test cartridge you own. Do not
 - Stop with `python pbg3.py stop`.
 - Expected: graceful stop, session state removed.
 
-### 6. Session start refresh and state archive
+### 7. Session start refresh and state archive
 
 - Stop a session, then change the cartridge save on hardware.
 - Start again.
 - Expected: cartridge wins, stale bot state and save archived, cartridge save imported.
 - Expected: no manual file deletion.
 
-### 7. In-game save sync (core sync passed; full abort/soak pending)
+### 8. In-game save sync (core sync passed; full abort/soak pending)
 
 - Run a session, perform one in-game save in the emulator, or complete a checkpoint.
 - Expected: snapshot detected after stability, pre-write backup created, core written, readback hash matches.
@@ -67,7 +75,7 @@ Release gate. Run against a real GBxCart RW and a test cartridge you own. Do not
 - Expected: `current_state.ss1` and `current_save.sav` are never used as sync input.
 - Expected: safe to disconnect during a hunt; a failed sync keeps the snapshot for retry.
 
-### 8. Checkpoint (core checkpoint passed; cold boot retest pending)
+### 9. Checkpoint (core checkpoint passed; cold boot retest pending)
 
 - Run a grind mode that does not save in-game, or start from a cold boot.
 - Stop with checkpoint.
@@ -75,7 +83,7 @@ Release gate. Run against a real GBxCart RW and a test cartridge you own. Do not
 - Repeat with a mode that cannot reach the overworld.
 - Expected: timeout abort, cartridge unchanged, progress remains in the state.
 
-### 9. Abort paths
+### 10. Abort paths
 
 - Remove the cartridge before a sync write. Expected: abort, cartridge unchanged, recovery paths printed.
 - Corrupt the snapshot file. Expected: verification failure, no write.
@@ -83,14 +91,14 @@ Release gate. Run against a real GBxCart RW and a test cartridge you own. Do not
 - Kill the bot process mid-session. Expected: cartridge untouched, state available for resume.
 - Simulate a readback mismatch (test build or modified snapshot). Expected: abort, pre-write backup retained.
 
-### 10. Shiny handoff
+### 11. Shiny handoff
 
 - The bot switches to Manual and enables audio on a shiny. Confirm the GUI stays alive.
 - Confirm exactly one `[SHINY]` line per new entry.
 - Perform a manual in-game save. Expected: the save watcher syncs it.
 - Stop without saving. Expected: a warning that the cartridge lacks the shiny; no write.
 
-### 11. Soak
+### 12. Soak
 
 - Run a multi-hour hunt or grind.
 - Expected: bounded RSS, bounded logs, bounded backups, no lost syncs, no spuriously written cartridges.
@@ -120,14 +128,15 @@ Python / venv:
 [ ] 1 Reader and permissions
 [ ] 2 Cartridge profile and read path
 [ ] 3 RTC status
-[ ] 4 No-op write proof
-[ ] 5 Read-only session
-[ ] 6 Session start refresh and state archive
-[ ] 7 In-game save sync
-[ ] 8 Checkpoint
-[ ] 9 Abort paths
-[ ] 10 Shiny handoff
-[ ] 11 Soak
+[ ] 4 Backup and explicit restore
+[ ] 5 No-op write proof
+[ ] 6 Read-only session
+[ ] 7 Session start refresh and state archive
+[ ] 8 In-game save sync
+[ ] 9 Checkpoint
+[ ] 10 Abort paths
+[ ] 11 Shiny handoff
+[ ] 12 Soak
 
 Failures:
 Notes:
