@@ -115,6 +115,13 @@ A cartridge profile is reused across hunts. Changing the bot mode does not creat
 - Never sync `current_state.ss1` or a file the emulator may still be writing.
 - Serialize cartridge I/O through one queue. One FlashGBX process at a time.
 
+### Stats
+
+- `run` polls `/stats` and `/emulator` every 5 seconds and prints one `[stats]` line.
+- A new `/shiny_log` entry prints a `[SHINY]` line with the completed phase count and duration.
+- `pbg3 stats` prints the current phase and recent shiny entries for the active session.
+- The bot's current phase resets after a shiny; the completed count is taken from `/shiny_log`.
+
 ### RTC correction
 
 - Read the cartridge RTC from FlashGBX `info` and from the 16-byte save trailer.
@@ -146,7 +153,7 @@ A cartridge profile is reused across hunts. Changing the bot mode does not creat
 
 The single entry point is `python pbg3.py <command>`. With no command and a TTY, it opens the interactive terminal menu.
 
-Implemented: `doctor`, `init`, `add`, `carts`, `refresh`, `run`, `status`, `stop`, `sync`, `rtc`, `write-test`.
+Implemented: `doctor`, `init`, `add`, `carts`, `refresh`, `run`, `status`, `stats`, `stop`, `sync`, `rtc`, `write-test`.
 
 Planned: `save-now`, `backup`, `restore`, `logs`, and checkpoint integration.
 
@@ -159,6 +166,7 @@ pbg3 refresh --cart LABEL
 pbg3 run [--cart LABEL] [--mode MODE] [--speed N] [--checkpoint]
 pbg3 stop [--checkpoint]
 pbg3 status [--json]
+pbg3 stats
 pbg3 sync
 pbg3 backup [--out FILE]
 pbg3 restore FILE

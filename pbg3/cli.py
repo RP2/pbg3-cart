@@ -44,6 +44,7 @@ from .session import (
     read_state,
     write_state,
 )
+from .stats import LiveStats, fetch_json, format_shiny, format_stats
 from .sync import SyncError, SyncService, latest_snapshot, sync_snapshot
 from .write_test import WriteTestError, write_test
 
@@ -121,6 +122,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     status_parser = subparsers.add_parser("status", help="show the active session")
     status_parser.add_argument("--json", action="store_true", help="print JSON")
+
+    subparsers.add_parser("stats", help="print current stats and recent shinies")
 
     stop_parser = subparsers.add_parser("stop", help="stop the active session gracefully")
     stop_parser.add_argument(
@@ -349,6 +352,7 @@ def cmd_run(args: argparse.Namespace) -> int:
 
     bot_run = None
     service: SyncService | None = None
+    live_stats: LiveStats | None = None
     stop_requested = False
     try:
         with CartLock(config.data_dir):
@@ -401,6 +405,12 @@ def cmd_run(args: argparse.Namespace) -> int:
             print("stopped (smoke); no cartridge write")
             return 0
 
+        live_stats = LiveStats(
+            bot_profile.http_port,
+            output=lambda line: print(line, flush=True),
+        )
+        live_stats.start()
+
         def sync_with_lock(path):
             with CartLock(config.data_dir):
                 return sync_snapshot(
@@ -427,6 +437,8 @@ def cmd_run(args: argparse.Namespace) -> int:
             print(f"bot exited with {bot_run.process.returncode}")
         return 0
     finally:
+        if live_stats is not None:
+            live_stats.stop()
         if service is not None:
             service.stop()
         if bot_run is not None and bot_run.process.poll() is None:
@@ -536,10 +548,32 @@ def cmd_status(args: argparse.Namespace) -> int:
             f"bot: {emulator.get('bot_mode')} "
             f"fps={fps_text} game={game.get('name')}"
         )
+        stats = fetch_json(state.http_port, "/stats") if state.http_port else None
+        if isinstance(stats, dict):
+            print(format_stats(stats, emulator))
     elif error:
         print(f"bot: not responding ({error})")
     if not alive:
         print("note: stale state; the wrapper process is gone")
+    return 0
+
+
+def cmd_stats(args: argparse.Namespace) -> int:
+    config = load_config(args.config)
+    state = read_state(config.data_dir)
+    if state is None or state.http_port is None:
+        print("no active session")
+        return 1
+    emulator = fetch_json(state.http_port, "/emulator")
+    stats = fetch_json(state.http_port, "/stats")
+    if not isinstance(emulator, dict) or not isinstance(stats, dict):
+        print("bot is not responding")
+        return 1
+    print(format_stats(stats, emulator))
+    shiny_log = fetch_json(state.http_port, "/shiny_log")
+    if isinstance(shiny_log, list):
+        for entry in shiny_log[-10:]:
+            print(format_shiny(entry))
     return 0
 
 
@@ -604,6 +638,8 @@ def main(argv: list[str] | None = None) -> int:
             return cmd_sync(args)
         if args.command == "status":
             return cmd_status(args)
+        if args.command == "stats":
+            return cmd_stats(args)
         if args.command == "stop":
             return cmd_stop(args)
     except ConfigError as error:

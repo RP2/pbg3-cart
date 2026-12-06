@@ -38,6 +38,7 @@ The same commands are available non-interactively:
 python pbg3.py add emerald
 python pbg3.py run --cart emerald --mode "Starters"
 python pbg3.py status
+python pbg3.py stats
 python pbg3.py stop
 python pbg3.py sync --cart emerald
 python pbg3.py rtc --cart emerald
@@ -55,6 +56,8 @@ python pbg3.py rtc --cart emerald
 - Verified no-op write test, pre-write backups, and readback checks.
 - RTC status and explicit RTC correction.
 - Save watcher with core-only writes, readback verification, and rolling backups.
+- Live terminal stats every 5s and a `[SHINY]` summary with the completed phase count.
+- `stats` command for the current phase and recent shiny entries.
 - Automatic cart refresh at `run` start; stale bot state is archived.
 
 Pending:
