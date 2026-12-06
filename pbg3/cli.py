@@ -15,7 +15,7 @@ from datetime import datetime
 from pathlib import Path
 
 from . import __version__
-from .bot import BotError, launch_bot, prepare_bot_profile, stop_bot, wait_for_http
+from .bot import BotError, launch_bot, launch_settings, prepare_bot_profile, stop_bot, wait_for_http
 from .cart import (
     CartError,
     add_cart,
@@ -96,9 +96,9 @@ def build_parser() -> argparse.ArgumentParser:
     run_parser.add_argument(
         "--speed",
         type=int,
-        default=0,
+        default=None,
         choices=[0, 1, 2, 3, 4, 8, 16, 32],
-        help="emulation speed; 0 is unthrottled",
+        help="emulation speed; default 1 for Manual, 0 otherwise",
     )
     run_parser.add_argument(
         "--smoke",
@@ -345,9 +345,17 @@ def cmd_run(args: argparse.Namespace) -> int:
             status=lambda message: print(f"  {message}...", flush=True),
         )
         bot_profile = prepare_bot_profile(config, profile)
+        speed, video = launch_settings(args.mode, args.speed)
         print(f"bot profile: {bot_profile.name} ({bot_profile.path})")
         print(f"HTTP: http://127.0.0.1:{bot_profile.http_port}/emulator")
-        bot_run = launch_bot(config, bot_profile, mode=args.mode, speed=args.speed)
+        print(f"start: {args.mode} at {speed}x, video {'on' if video else 'off'}")
+        bot_run = launch_bot(
+            config,
+            bot_profile,
+            mode=args.mode,
+            speed=speed,
+            video=video,
+        )
         print(f"log: {bot_run.log_path}")
 
         state = replace(

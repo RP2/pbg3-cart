@@ -35,7 +35,7 @@ pbg3-cart treats the cartridge as the source of truth:
 
 - Reuses the ROM already in the bot's `roms/` folder when present; dumps once only if missing.
 - Creates the bot profile from the cartridge save.
-- Runs the bot GUI at unthrottled speed with audio on.
+- Runs the bot GUI at unthrottled speed with audio on. Manual starts at 1× with video on so you can play immediately; hunt modes start unthrottled with video off.
 - Streams completed in-game saves to the cartridge with readback verification.
 - On a shiny, lets pokebot switch to Manual, enable video and play audio; you catch and save, then the save syncs.
 - On an explicit stop, optionally runs an in-game checkpoint before syncing.

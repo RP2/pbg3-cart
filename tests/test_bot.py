@@ -11,6 +11,7 @@ from pbg3.bot import (
     BotProfile,
     BotRun,
     free_port,
+    launch_settings,
     prepare_bot_profile,
     stop_bot,
     wait_for_http,
@@ -90,6 +91,20 @@ class ProfilePreparationTests(unittest.TestCase):
 
             with self.assertRaises(BotError):
                 prepare_bot_profile(config, load_profile(config.data_dir, "emerald"))
+
+
+class LaunchSettingsTests(unittest.TestCase):
+    def test_manual_defaults_to_1x_and_video(self):
+        self.assertEqual(launch_settings("Manual", None), (1, True))
+
+    def test_hunt_defaults_to_unthrottled_and_no_video(self):
+        self.assertEqual(launch_settings("Starters", None), (0, False))
+
+    def test_explicit_speed_overrides_manual(self):
+        self.assertEqual(launch_settings("Manual", 0), (0, True))
+
+    def test_explicit_speed_overrides_hunt(self):
+        self.assertEqual(launch_settings("Starters", 4), (4, False))
 
 
 class HttpHealthTests(unittest.TestCase):

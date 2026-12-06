@@ -109,6 +109,14 @@ def prepare_bot_profile(config: Config, profile: CartProfile) -> BotProfile:
     return BotProfile(name=name, path=profile_path, http_port=port, rom_file=profile.rom_file)
 
 
+def launch_settings(mode: str, speed: int | None) -> tuple[int, bool]:
+    """Return (speed, video_enabled). Manual is playable by default."""
+    manual = mode.strip().casefold() == "manual"
+    if speed is None:
+        return (1 if manual else 0), manual
+    return speed, manual
+
+
 def _log_tail(path: Path, lines: int = 20) -> str:
     try:
         content = path.read_text(encoding="utf-8", errors="replace").splitlines()
@@ -123,6 +131,7 @@ def launch_bot(
     *,
     mode: str = "Manual",
     speed: int = 0,
+    video: bool = True,
 ) -> BotRun:
     if config.pokebot is None:
         raise BotError("pokebot is not configured")
@@ -144,9 +153,10 @@ def launch_bot(
         mode,
         "-s",
         str(speed),
-        "-nv",
         "-nt",
     ]
+    if not video:
+        command.append("-nv")
     try:
         process = subprocess.Popen(
             command,

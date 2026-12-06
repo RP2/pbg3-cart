@@ -70,9 +70,9 @@ def _choose_profile(data_dir: Path) -> str | None:
 
 def _choose_mode() -> str:
     modes = [
-        ("Manual", "start idle; choose a mode in the pokebot GUI"),
-        ("Starters", "starter shiny hunt"),
-        ("Static Soft Resets", "legendary/static soft resets"),
+        ("Manual", "start idle at 1x with video on; choose a hunt in the GUI"),
+        ("Starters", "starter shiny hunt, unthrottled"),
+        ("Static Soft Resets", "legendary/static soft resets, unthrottled"),
         ("Static Run Away", "static encounters, run away"),
         ("Static Gift Resets", "gift/static resets"),
         ("Level Grind", "level grinding"),
