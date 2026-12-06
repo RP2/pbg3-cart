@@ -1,0 +1,218 @@
+import tempfile
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+
+from pbg3.cart import (
+    CartError,
+    add_cart,
+    list_profiles,
+    load_profile,
+    parse_flashgbx_info,
+)
+from pbg3.saves import BOT_SAVE_SIZE, CART_SAVE_SIZE, sha256_bytes
+from tests.test_rom import make_rom
+
+
+def make_save() -> bytes:
+    return b"\x00\x01\x02\x03" * (CART_SAVE_SIZE // 4)
+
+
+def make_save_with_rtc() -> bytes:
+    trailer = b"\xaa" * (BOT_SAVE_SIZE - CART_SAVE_SIZE)
+    return make_save() + trailer
+
+
+def make_info(
+    game_code: str = "BPEE",
+    revision: int = 0,
+    rom_size_mib: int = 16,
+    rtc: str = "2026-12-06 10:00:00",
+    game_name: str = "Pokemon - Emerald Version (USA, Europe)",
+) -> str:
+    return (
+        f"Game Name:               {game_name}\n"
+        f"Game Code and Revision:  AGB-{game_code}-{revision}\n"
+        f"Real Time Clock:         {rtc}\n"
+        f"ROM Size:                {rom_size_mib} MiB\n"
+        f"Save Type:               1M FLASH (128 KiB)\n"
+    )
+
+
+class FakeBackend:
+    def __init__(
+        self,
+        rom: bytes,
+        save: bytes,
+        info: str | None = None,
+        warning: str = "",
+        fail_rom: bool = False,
+    ):
+        self.rom = rom
+        self.save = save
+        self.info_text = info if info is not None else make_info()
+        self.warning = warning
+        self.fail_rom = fail_rom
+        self.rom_calls = 0
+
+    def info(self):
+        return SimpleNamespace(ok=True, stdout=self.info_text, stderr="")
+
+    def backup_rom(self, path: Path, expected_size=None, progress=None) -> object:
+        self.rom_calls += 1
+        if self.fail_rom:
+            raise AssertionError("ROM dump should not run")
+        path.write_bytes(self.rom)
+        if progress:
+            progress(len(self.rom), expected_size)
+        return SimpleNamespace(ok=True, stdout=self.warning, stderr="")
+
+    def backup_save(self, path: Path) -> object:
+        path.write_bytes(self.save)
+        return SimpleNamespace(ok=True, stdout="", stderr="")
+
+
+class CartInfoTests(unittest.TestCase):
+    def test_parses_emerald_info(self):
+        info = parse_flashgbx_info(make_info())
+        self.assertEqual(info.game_code, "BPEE")
+        self.assertEqual(info.revision, 0)
+        self.assertEqual(info.rom_size, 16 * 1024 * 1024)
+        self.assertTrue(info.has_rtc)
+
+    def test_rtc_not_available(self):
+        info = parse_flashgbx_info(make_info(rtc="Not available"))
+        self.assertFalse(info.has_rtc)
+
+    def test_missing_game_code_is_an_error(self):
+        with self.assertRaises(CartError):
+            parse_flashgbx_info("ROM Title:\nBoot Logo: Invalid\nROM Size: 32 MiB\n")
+
+
+class CartProfileTests(unittest.TestCase):
+    def test_add_cart_dumps_once_and_creates_profile(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            roms = root / "roms"
+            backend = FakeBackend(make_rom(), make_save())
+            profile = add_cart(root / "data", roms, "emerald", backend)
+
+            self.assertEqual(profile.label, "emerald")
+            self.assertEqual(profile.game_code, "BPEE")
+            self.assertEqual(profile.rom_source, "dumped")
+            self.assertEqual(profile.save_size, CART_SAVE_SIZE)
+            self.assertFalse(profile.has_rtc)
+            self.assertTrue((roms / profile.rom_file).is_file())
+            self.assertTrue((root / "data" / "carts" / "emerald" / "cart-save.sav").is_file())
+            self.assertEqual(load_profile(root / "data", "emerald"), profile)
+            self.assertEqual(len(list_profiles(root / "data")), 1)
+
+    def test_reuses_cached_rom_without_dumping(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            roms = root / "roms"
+            roms.mkdir()
+            cached = roms / "Pokemon - Emerald Version (USA, Europe).gba"
+            cached.write_bytes(make_rom())
+            backend = FakeBackend(make_rom(), make_save(), fail_rom=True)
+
+            profile = add_cart(root / "data", roms, "emerald", backend)
+
+            self.assertEqual(profile.rom_source, "cached")
+            self.assertEqual(profile.rom_file, cached.name)
+            self.assertEqual(backend.rom_calls, 0)
+
+    def test_second_add_reuses_first_dump(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            roms = root / "roms"
+            add_cart(root / "data", roms, "emerald", FakeBackend(make_rom(), make_save()))
+            backend = FakeBackend(make_rom(), make_save(), fail_rom=True)
+            profile = add_cart(root / "data", roms, "emerald-2", backend)
+            self.assertEqual(profile.rom_source, "cached")
+            self.assertEqual(backend.rom_calls, 0)
+
+    def test_add_cart_preserves_rtc_trailer(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            save = make_save_with_rtc()
+            profile = add_cart(root / "data", root / "roms", "emerald", FakeBackend(make_rom(), save))
+
+            self.assertTrue(profile.has_rtc)
+            self.assertEqual(profile.save_size, BOT_SAVE_SIZE)
+            self.assertEqual(profile.save_sha256, sha256_bytes(make_save()))
+            self.assertEqual(
+                (root / "data" / "carts" / "emerald" / "cart-save.sav").read_bytes(), save
+            )
+
+    def test_duplicate_label_is_refused(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            backend = FakeBackend(make_rom(), make_save())
+            add_cart(root / "data", root / "roms", "emerald", backend)
+            with self.assertRaises(CartError):
+                add_cart(root / "data", root / "roms", "emerald", backend)
+
+    def test_wrong_save_size_is_refused(self):
+        with tempfile.TemporaryDirectory() as directory:
+            backend = FakeBackend(make_rom(), make_save()[:-1])
+            with self.assertRaises(CartError):
+                add_cart(Path(directory) / "data", Path(directory) / "roms", "emerald", backend)
+
+    def test_blank_save_is_refused(self):
+        with tempfile.TemporaryDirectory() as directory:
+            for blank in (b"\x00" * CART_SAVE_SIZE, b"\xff" * CART_SAVE_SIZE):
+                with self.assertRaises(CartError):
+                    add_cart(
+                        Path(directory) / "data",
+                        Path(directory) / "roms",
+                        "emerald",
+                        FakeBackend(make_rom(), blank),
+                    )
+
+    def test_unknown_game_is_refused_by_default(self):
+        with tempfile.TemporaryDirectory() as directory:
+            backend = FakeBackend(
+                make_rom(game_code="XXXX"),
+                make_save(),
+                info=make_info(game_code="XXXX"),
+            )
+            with self.assertRaises(CartError):
+                add_cart(Path(directory) / "data", Path(directory) / "roms", "unknown", backend)
+
+    def test_unknown_game_can_be_allowed(self):
+        with tempfile.TemporaryDirectory() as directory:
+            backend = FakeBackend(
+                make_rom(game_code="XXXX"),
+                make_save(),
+                info=make_info(game_code="XXXX"),
+            )
+            profile = add_cart(
+                Path(directory) / "data",
+                Path(directory) / "roms",
+                "unknown",
+                backend,
+                allow_unknown_rom=True,
+            )
+            self.assertEqual(profile.game_code, "XXXX")
+
+    def test_bad_rom_checksum_is_refused(self):
+        with tempfile.TemporaryDirectory() as directory:
+            warning = "The ROM backup is complete, but the checksum doesn’t match the known database entry.\n"
+            backend = FakeBackend(make_rom(), make_save(), warning=warning)
+            with self.assertRaises(CartError):
+                add_cart(Path(directory) / "data", Path(directory) / "roms", "emerald", backend)
+
+    def test_invalid_label_is_refused(self):
+        with tempfile.TemporaryDirectory() as directory:
+            with self.assertRaises(CartError):
+                add_cart(
+                    Path(directory) / "data",
+                    Path(directory) / "roms",
+                    "../escape",
+                    FakeBackend(make_rom(), make_save()),
+                )
+
+
+if __name__ == "__main__":
+    unittest.main()

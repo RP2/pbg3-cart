@@ -37,6 +37,30 @@ def rtc_trailer_from_bot(data: bytes) -> bytes:
     return data[CART_SAVE_SIZE:]
 
 
+def cart_save_from_backup(data: bytes) -> bytes:
+    """Return the 128 KiB cartridge save from a FlashGBX backup.
+
+    FlashGBX appends a 16-byte RTC trailer only when the cartridge has a
+    working RTC, so both sizes are valid.
+    """
+    if len(data) not in (CART_SAVE_SIZE, BOT_SAVE_SIZE):
+        raise SaveFormatError(
+            f"cartridge backup must be {CART_SAVE_SIZE} or {BOT_SAVE_SIZE} bytes, got {len(data)}"
+        )
+    return data[:CART_SAVE_SIZE]
+
+
+def rtc_trailer_from_backup(data: bytes) -> bytes | None:
+    """Return the RTC trailer from a FlashGBX backup, or None if absent."""
+    if len(data) == CART_SAVE_SIZE:
+        return None
+    if len(data) == BOT_SAVE_SIZE:
+        return data[CART_SAVE_SIZE:]
+    raise SaveFormatError(
+        f"cartridge backup must be {CART_SAVE_SIZE} or {BOT_SAVE_SIZE} bytes, got {len(data)}"
+    )
+
+
 def bot_save_from_cart(cart_save: bytes, trailer: bytes | None = None) -> bytes:
     """Return a bot save by appending an RTC trailer to a cartridge save."""
     _require_size(cart_save, CART_SAVE_SIZE, "cartridge save")
@@ -54,6 +78,15 @@ def sha256_bytes(data: bytes) -> str:
 def sha256_file(path: Path, chunk_size: int = 1 << 20) -> str:
     """Return a lowercase hex SHA-256 digest for a file."""
     digest = hashlib.sha256()
+    with Path(path).open("rb") as handle:
+        for chunk in iter(lambda: handle.read(chunk_size), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def sha1_file(path: Path, chunk_size: int = 1 << 20) -> str:
+    """Return a lowercase hex SHA-1 digest for a file."""
+    digest = hashlib.sha1()
     with Path(path).open("rb") as handle:
         for chunk in iter(lambda: handle.read(chunk_size), b""):
             digest.update(chunk)

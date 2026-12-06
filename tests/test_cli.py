@@ -2,7 +2,7 @@ import io
 import os
 import tempfile
 import unittest
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
@@ -81,6 +81,13 @@ class CliTests(unittest.TestCase):
                     ]
                 )
             self.assertEqual(result, 2)
+
+    def test_keyboard_interrupt_returns_130(self):
+        error = io.StringIO()
+        with patch("pbg3.cli.cmd_add", side_effect=KeyboardInterrupt()), redirect_stderr(error):
+            result = main(["add", "emerald"])
+        self.assertEqual(result, 130)
+        self.assertIn("cartridge untouched", error.getvalue())
 
 
 class DoctorTests(unittest.TestCase):

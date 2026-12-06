@@ -72,7 +72,7 @@ The user-provided FlashGBX and pokebot-gen3 installations. v1 records their path
 
 ## ROM cache
 
-A dumped and verified copy of a cartridge's ROM, keyed by hash, reused across sessions. The user never manages ROM files directly.
+A ROM in the bot's `roms/` folder that matches the cartridge game code and revision. Reused across sessions. A ROM is dumped only when no matching file exists. The user never manages ROM files directly.
 
 ## Pre-write backup
 

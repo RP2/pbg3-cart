@@ -10,7 +10,7 @@ The user wants to insert a cartridge, run one command, let the bot hunt or grind
 
 A Python CLI that owns a single cartridge-backed bot session and drives the existing pokebot-gen3 and FlashGBX installs.
 
-The CLI dumps and caches the cartridge ROM, dumps the cartridge save, creates the bot profile, runs pokebot with its GUI at unthrottled speed, and streams completed in-game saves back to the cartridge with readback verification. At session start the cartridge is authoritative. At session end the CLI optionally performs an in-game checkpoint before syncing. A shiny switches the bot to Manual, enables video and audio, and waits for the user's manual save.
+The CLI reuses the ROM already in the bot's `roms/` folder when it matches the cartridge, reads the cartridge save, creates the bot profile, runs pokebot with its GUI at unthrottled speed, and streams completed in-game saves back to the cartridge with readback verification. It dumps the ROM once only when no matching ROM is present. At session start the cartridge is authoritative. At session end the CLI optionally performs an in-game checkpoint before syncing. A shiny switches the bot to Manual, enables video and audio, and waits for the user's manual save.
 
 The user interacts with the CLI and the pokebot window. FlashGBX and pokebot are not forked or reimplemented. No runtime downloader or updater exists in v1.
 
@@ -64,6 +64,9 @@ The user interacts with the CLI and the pokebot window. FlashGBX and pokebot are
 - `backup-save` prompts if the target exists unless `--overwrite` is passed. Use a fresh path per backup.
 - Do not use `--store-rtc` for Gen 3 by default.
 - A cartridge save is `131072` bytes.
+- A cartridge save is `131072` bytes. FlashGBX backups include a 16-byte RTC trailer only when the cartridge has a working RTC, so a backup can be `131072` or `131088` bytes. Hash the first `131072` bytes for change detection; preserve the trailer for sync.
+- The save is read before any ROM dump. A long ROM dump can leave the GBxCart firmware in a transient bad state; reading the save first avoids it. Read retries are safe; writes are not.
+- The cartridge ROM is never written. Only `info`, `backup-rom`, and `backup-save` are used.
 - A pokebot/mGBA save is `131088` bytes: `131072` save + 16-byte RTC trailer.
 - pokebot headless (`-hl`) has no window and cannot open one later. The shiny handoff needs the GUI.
 - pokebot switches to Manual on a shiny, enables video, sets 1× speed, and starts audio if audio is enabled.
@@ -74,7 +77,7 @@ The user interacts with the CLI and the pokebot window. FlashGBX and pokebot are
 
 1. Acquire the session lock. Refuse a second cart-backed session.
 2. Detect the cartridge and read its header.
-3. Resolve the ROM: reuse a verified cached dump by hash, otherwise dump, validate, and cache.
+3. Resolve the ROM: reuse a ROM in the bot's `roms/` folder that matches the cartridge game code and revision. Dump, validate, and store a ROM only when no match exists. The cartridge ROM is never written.
 4. Read the cartridge save. Refuse new or blank saves until the user has created a save on hardware.
 5. Derive the save fingerprint and resolve the cartridge profile. On fingerprint mismatch, refuse and ask for a relabel.
 6. Reconcile the cartridge save with the last synced hash.
@@ -168,6 +171,9 @@ No package versions are pinned or downloaded.
 
 ### Safety invariants
 
+- The cartridge ROM is never written. `flash-rom` is not used.
+- Only the sacrificial test cartridge is written in v1.
+- No write action is exposed before S2 proves a no-op restore with readback.
 - No cartridge write without a verified pre-write backup.
 - No cartridge write from a file the emulator may still be writing.
 - No cartridge write when the current save hash differs from the hash read at session start unless the write is the intended sync.

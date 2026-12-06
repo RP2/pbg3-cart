@@ -8,8 +8,10 @@ import sys
 from pathlib import Path
 
 from . import __version__
+from .cart import CartError, add_cart, list_profiles
 from .config import ConfigError, detect_flashgbx, detect_pokebot, load_config, write_config
 from .doctor import exit_code, render, run_checks
+from .flashgbx import FlashGBX, FlashGBXError
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -23,6 +25,21 @@ def build_parser() -> argparse.ArgumentParser:
     init.add_argument("--flashgbx", type=Path, help="FlashGBX AppImage or binary")
     init.add_argument("--pokebot", type=Path, help="pokebot-gen3 directory")
     init.add_argument("--force", action="store_true", help="overwrite an existing config")
+
+    add = subparsers.add_parser("add", help="read a cartridge and create a profile")
+    add.add_argument("label", help="profile label, for example emerald")
+    add.add_argument(
+        "--allow-unknown-rom",
+        action="store_true",
+        help="allow a game code outside the supported list",
+    )
+    add.add_argument(
+        "--allow-bad-rom-checksum",
+        action="store_true",
+        help="allow a dumped ROM whose checksum does not match FlashGBX's database",
+    )
+
+    subparsers.add_parser("carts", help="list cartridge profiles")
 
     subparsers.add_parser("version", help="print the pbg3-cart version")
     return parser
@@ -83,6 +100,67 @@ def cmd_doctor(args: argparse.Namespace) -> int:
     return exit_code(checks)
 
 
+def cmd_add(args: argparse.Namespace) -> int:
+    config = load_config(args.config)
+    if config.flashgbx is None:
+        print("error: FlashGBX not configured; run pbg3 init", file=sys.stderr)
+        return 2
+    if config.pokebot is None:
+        print("error: pokebot not configured; run pbg3 init", file=sys.stderr)
+        return 2
+    backend = FlashGBX(config.flashgbx, config.data_dir)
+    print(f"reading cartridge (read-only) into {config.data_dir}")
+    try:
+        profile = add_cart(
+            config.data_dir,
+            config.pokebot / "roms",
+            args.label,
+            backend,
+            allow_unknown_rom=args.allow_unknown_rom,
+            allow_bad_rom_checksum=args.allow_bad_rom_checksum,
+            progress=_render_rom_progress,
+            status=lambda message: print(f"  {message}...", flush=True),
+        )
+    finally:
+        sys.stderr.write("\n")
+        sys.stderr.flush()
+    print(f"profile: {profile.label}")
+    print(f"  game:    {profile.game_name or profile.game_title} ({profile.game_code})")
+    print(f"  ROM:     {profile.rom_file} ({profile.rom_source})")
+    print(f"  ROM sha1:{profile.rom_sha1}")
+    print(f"  save:    {profile.save_sha256} ({profile.save_size} bytes)")
+    print(f"  RTC:     {'captured' if profile.has_rtc else 'not present'}")
+    return 0
+
+
+def _render_rom_progress(read: int, total: int | None) -> None:
+    mib = read / (1024 * 1024)
+    if total:
+        total_mib = total / (1024 * 1024)
+        percent = min(100, int(read * 100 / total))
+        sys.stderr.write(f"\r  ROM {mib:6.2f}/{total_mib:6.2f} MiB {percent:3d}%")
+        if read >= total:
+            sys.stderr.write("\n")
+    else:
+        sys.stderr.write(f"\r  ROM {mib:6.2f} MiB")
+    sys.stderr.flush()
+
+
+def cmd_carts(args: argparse.Namespace) -> int:
+    config = load_config(args.config)
+    profiles = list_profiles(config.data_dir)
+    if not profiles:
+        print("no cartridge profiles")
+        return 0
+    for profile in profiles:
+        game = profile.game_name or profile.game_title
+        print(
+            f"{profile.label:<16} {profile.game_code}  {game}  "
+            f"rom={profile.rom_sha1[:12]} ({profile.rom_source})"
+        )
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
 
@@ -95,9 +173,19 @@ def main(argv: list[str] | None = None) -> int:
             return cmd_init(args)
         if args.command == "doctor":
             return cmd_doctor(args)
+        if args.command == "add":
+            return cmd_add(args)
+        if args.command == "carts":
+            return cmd_carts(args)
     except ConfigError as error:
         print(f"error: {error}", file=sys.stderr)
         return 2
+    except (CartError, FlashGBXError) as error:
+        print(f"error: {error}", file=sys.stderr)
+        return 1
+    except KeyboardInterrupt:
+        print("\nstopped; cartridge untouched", file=sys.stderr)
+        return 130
     except OSError as error:
         print(f"error: {error}", file=sys.stderr)
         return 2

@@ -12,7 +12,7 @@ The bot is excellent, but using it with a real cartridge currently means dumping
 
 pbg3-cart treats the cartridge as the source of truth:
 
-- Dumps and caches the ROM once.
+- Reuses the ROM already in the bot's `roms/` folder when present; dumps once only if missing.
 - Creates the bot profile from the cartridge save.
 - Runs the bot GUI at unthrottled speed with audio on.
 - Streams completed in-game saves to the cartridge with readback verification.

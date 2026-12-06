@@ -51,7 +51,7 @@ Dependency direction: CLI and doctor modules depend on thin adapters. Pure save/
 | Slice | Deliverable | Cart I/O | Hardware gate | Status |
 |---|---|---|---|---|
 | S0 | Python package, config, `doctor`, save/hash helpers, tests | none | none | done |
-| S1 | Read-only probe: dump ROM and save, parse header, cart profile | read | reader + Emerald | next |
+| S1 | Read-only probe: reuse or dump ROM, read save, parse header, cart profile | read | reader + Emerald | next |
 | S2 | Write proof: backup, restore identical bytes, readback compare | write, no-op | reader + sacrificial Emerald | |
 | S3 | Import cart save into bot profile, launch GUI bot, health, stop | none | local ROM/save copies | |
 | S4 | Watch `saves/`, verified sync, rolling backups, manual `sync` | write real | reader + sacrificial Emerald | |
@@ -79,14 +79,16 @@ Acceptance:
 Deliverables:
 
 - FlashGBX runner with isolated config and explicit output paths.
-- ROM dump and cache by SHA-1.
+- Reuse a ROM in the bot's `roms/` folder that matches game code and revision; dump once only if absent.
+- Read the save before any ROM dump. Capture RTC when present.
 - Save dump, size check, cartridge header parse.
 - Cart profile create/load with label, ROM hash, save hash.
 - `pbg3 add LABEL`, `pbg3 carts`.
 
 Acceptance:
 
-- First probe dumps ROM and save; second probe reuses the ROM cache.
+- First probe reuses an existing ROM and reads the save; second probe is fast.
+- The ROM is dumped only when no matching ROM exists; a checksum-mismatched dump is refused.
 - Save is exactly 128 KiB; wrong size refuses.
 - No write path exists.
 - Cartridge removal during read produces a clean error.

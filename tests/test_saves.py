@@ -10,7 +10,9 @@ from pbg3.saves import (
     RTC_TRAILER_SIZE,
     SaveFormatError,
     bot_save_from_cart,
+    cart_save_from_backup,
     cart_save_from_bot,
+    rtc_trailer_from_backup,
     rtc_trailer_from_bot,
     sha256_bytes,
     sha256_file,
@@ -51,6 +53,23 @@ class SaveFormatTests(unittest.TestCase):
             bot_save_from_cart(make_cart_save()[:-1])
         with self.assertRaises(SaveFormatError):
             bot_save_from_cart(make_cart_save(), b"\x00" * (RTC_TRAILER_SIZE - 1))
+
+    def test_backup_without_rtc_has_no_trailer(self):
+        cart = make_cart_save()
+        self.assertEqual(cart_save_from_backup(cart), cart)
+        self.assertIsNone(rtc_trailer_from_backup(cart))
+
+    def test_backup_with_rtc_keeps_trailer(self):
+        cart = make_cart_save()
+        trailer = b"\xab" * RTC_TRAILER_SIZE
+        self.assertEqual(cart_save_from_backup(cart + trailer), cart)
+        self.assertEqual(rtc_trailer_from_backup(cart + trailer), trailer)
+
+    def test_backup_rejects_other_sizes(self):
+        with self.assertRaises(SaveFormatError):
+            cart_save_from_backup(make_cart_save()[:-1])
+        with self.assertRaises(SaveFormatError):
+            rtc_trailer_from_backup(b"")
 
 
 class HashTests(unittest.TestCase):
