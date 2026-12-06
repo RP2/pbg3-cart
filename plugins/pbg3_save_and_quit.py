@@ -6,6 +6,7 @@ from modules.context import context
 from modules.memory import GameState, get_game_state
 from modules.modes import BotMode, BotModeError
 from modules.modes.util import save_the_game
+from modules.modes.util.walking import wait_for_player_avatar_to_be_controllable
 from modules.plugin_interface import BotPlugin
 
 
@@ -27,7 +28,7 @@ class SaveAndQuitMode(BotMode):
                     raise BotModeError(
                         "Could not pass the title screen to load the save for a checkpoint."
                     )
-                context.emulator.press_button("Start")
+                context.emulator.press_button("A")
                 title_presses += 1
             elif state is GameState.MAIN_MENU:
                 if menu_presses >= 3:
@@ -38,6 +39,7 @@ class SaveAndQuitMode(BotMode):
                 menu_presses += 1
             yield
 
+        yield from wait_for_player_avatar_to_be_controllable()
         yield from save_the_game()
         context.set_manual_mode(enable_video_and_slow_down=False)
 
