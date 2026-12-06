@@ -76,7 +76,7 @@ An in-game save performed on request so that progress leaves the emulator save s
 
 ## Save sync
 
-Writing a completed in-game save snapshot to the cartridge, then reading it back and verifying it. Sync never writes an emulator save state, and never writes from a file the emulator may still be modifying.
+Writing a completed in-game save snapshot to the cartridge, then reading it back and verifying it. Sync happens on explicit request (clean close/stop, `pbg3 sync`, or `stop --checkpoint`), not automatically on every in-game save. Sync never writes an emulator save state, and never writes from a file the emulator may still be modifying.
 
 ## Shiny handoff
 

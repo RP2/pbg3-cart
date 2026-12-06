@@ -2,7 +2,6 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
-from threading import Event
 from types import SimpleNamespace
 
 from pbg3.rtc import rtc_trailer_from_datetime
@@ -10,8 +9,6 @@ from pbg3.cart import set_write_policy
 from pbg3.saves import BOT_SAVE_SIZE, sha256_bytes
 from pbg3.sync import (
     SyncError,
-    SyncResult,
-    SyncService,
     latest_snapshot,
     prune_rolling,
     stable_snapshot,
@@ -223,30 +220,3 @@ class SyncSnapshotTests(unittest.TestCase):
             with self.assertRaises(SyncError):
                 sync_snapshot(data_dir, "emerald", backend, snapshot, stable_seconds=0.05)
             self.assertEqual(backend.restore_calls, 0)
-
-
-class SyncServiceTests(unittest.TestCase):
-    def test_service_syncs_latest_snapshot(self):
-        with tempfile.TemporaryDirectory() as directory:
-            saves = Path(directory)
-            snapshot = saves / "2026-12-06_12-00-00.sav"
-            snapshot.write_bytes(b"x")
-            done = Event()
-            seen: list[Path] = []
-
-            def sync_fn(path: Path) -> SyncResult:
-                seen.append(path)
-                done.set()
-                return SyncResult(label="emerald", snapshot=path, core_sha256="0" * 64, wrote=False)
-
-            service = SyncService(saves, sync_fn)
-            service.start()
-            try:
-                self.assertTrue(done.wait(3))
-            finally:
-                service.stop()
-            self.assertEqual(seen, [snapshot])
-
-
-if __name__ == "__main__":
-    unittest.main()

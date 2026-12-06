@@ -1,6 +1,6 @@
 # pbg3-cart
 
-Status: alpha. The read path, no-op write proof, bot launch, RTC correction, live stats, shiny save sync, checkpoint save, stop-without-save warning, and save fingerprint are implemented. Full hardware smoke and backup/restore/logs remain.
+Status: alpha. The read path, no-op write proof, bot launch, RTC correction, live stats, shiny save sync, checkpoint save, stop-without-save warning, backup/restore/logs, and save fingerprint are implemented. Full hardware smoke and a same-game second-cart test remain.
 
 An unofficial Linux CLI for running [pokebot-gen3](https://github.com/40Cakes/pokebot-gen3) against a physical Game Boy Advance cartridge through a [GBxCart RW](https://www.gbxcart.com/) and [FlashGBX](https://github.com/Lesserkuma/FlashGBX).
 
@@ -61,7 +61,8 @@ Supported Gen 3 Pokémon profiles are write-enabled by default. Every write stil
 - Supported Gen 3 Pokémon profiles are write-enabled by default; unknown ROMs stay read-only until explicitly enabled.
 - Every write takes a pre-write backup and readback. `protect` makes a profile read-only.
 - RTC status and explicit RTC correction.
-- Save watcher with core-only writes, readback verification, and rolling backups.
+- Local save snapshots during the session; no automatic cart write on every in-game save.
+- One final verified sync on clean close/stop, or manual `sync`/`stop --checkpoint`, with core-only writes and rolling backups.
 - Live terminal stats every 5s and a `[SHINY]` summary with the completed phase count.
 - One shiny notification per new entry; old entries are not replayed.
 - Stop-without-save warning when the latest synced save predates the shiny.
@@ -87,7 +88,8 @@ Pending:
 - Sync writes the 128 KiB save core only. The RTC trailer is not written during sync.
 - RTC correction is explicit and uses `--confirm`.
 - `restore` is explicit, requires `--confirm`, a matching save fingerprint, a pre-write backup, and readback verification. It writes the save core only.
-- The cartridge is only needed at session start and during save sync. It is safe to disconnect while the bot is hunting; reconnect before saving or before `pbg3 sync`. Never disconnect during an active write.
+- The cartridge is only needed at session start and during save sync. It is safe to disconnect while the bot is hunting; saves stay local. Reconnect before closing/stopping or before `pbg3 sync`. Never disconnect during an active write.
+- No automatic write on each in-game save. The wrapper syncs the latest completed save on a clean close/stop, on explicit `sync`, or via `stop --checkpoint`.
 - `rtc` status is read-only and can run while a hunt is active. Cart writes are refused while a run owns the session.
 - Stale emulator states are archived, never silently discarded.
 - One cartridge, one session, one serialized I/O queue.

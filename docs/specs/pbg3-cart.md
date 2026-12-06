@@ -112,9 +112,11 @@ A cartridge profile is reused across hunts. Changing the bot mode does not creat
 
 ### Save sync
 
-- Trigger only on a new completed snapshot in the bot profile's save-snapshot directory.
-- `run` refreshes the cartridge save at startup, then watches the bot profile's `saves/` directory and syncs new snapshots on one worker. `pbg3 sync` manually syncs the latest completed snapshot.
-- A read-only profile disables the sync worker and refuses manual sync. Snapshots stay local. Supported Gen 3 profiles are writable by default; `protect` opts out.
+- Trigger only on an explicit sync request: clean close/stop, `pbg3 sync`, or `stop --checkpoint`.
+- `run` refreshes the cartridge save at startup. In-game save snapshots stay local during the session; nothing is written on each save.
+- On clean close/stop, sync the latest completed snapshot once. On a crash, skip the automatic sync and report the local snapshots.
+- `pbg3 sync` manually syncs the latest completed snapshot. `stop --checkpoint` requests SaveAndQuit, waits for the in-game save, then syncs it before stopping.
+- A read-only profile refuses sync and checkpoint. Snapshots stay local. Supported Gen 3 profiles are writable by default; `protect` opts out.
 - Wait for two seconds of file stability and a repeatable hash.
 - Take a pre-write cartridge backup. Verify its size and hash.
 - Write only the first `131072` bytes of the snapshot through FlashGBX.

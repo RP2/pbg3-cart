@@ -37,7 +37,7 @@ from .cart import (
 from .checkpoint import (
     CheckpointError,
     request_checkpoint,
-    wait_for_checkpoint,
+    wait_for_checkpoint_snapshot,
 )
 from .config import ConfigError, detect_flashgbx, detect_pokebot, load_config, write_config
 from .doctor import exit_code, render, run_checks
@@ -53,7 +53,7 @@ from .session import (
     write_state,
 )
 from .stats import LiveStats, fetch_json, format_shiny, format_stats, shiny_warning
-from .sync import SyncError, SyncService, latest_snapshot, sync_snapshot
+from .sync import SyncError, latest_snapshot, sync_snapshot
 from .write_test import WriteTestError, write_test
 
 
@@ -495,7 +495,6 @@ def cmd_run(args: argparse.Namespace) -> int:
     write_state(config.data_dir, state)
 
     bot_run = None
-    service: SyncService | None = None
     live_stats: LiveStats | None = None
     stop_requested = False
     try:
@@ -555,53 +554,60 @@ def cmd_run(args: argparse.Namespace) -> int:
         live_stats.start()
 
         if profile.writable:
-            def sync_with_lock(path):
-                with CartLock(config.data_dir):
-                    return sync_snapshot(
-                        config.data_dir,
-                        args.cart,
-                        backend,
-                        path,
-                        status=lambda message: print(f"  [sync] {message}...", flush=True),
-                    )
-
-            service = SyncService(
-                bot_profile.path / "saves",
-                sync_with_lock,
-                log=lambda message: print(f"[sync] {message}", flush=True),
-            )
-            service.start()
-            print(f"watching saves: {bot_profile.path / 'saves'}")
+            print("save snapshots stay local; synced on clean close, pbg3 sync, or stop --checkpoint")
         else:
             print("read-only profile: save sync disabled; snapshots stay local")
         print("cartridge only needed for save sync; safe to disconnect while hunting")
         print("running; Ctrl+C or 'pbg3 stop' to stop")
+        shiny_log_on_stop = None
         while bot_run.process.poll() is None:
             if stop_requested:
-                shiny_log = fetch_json(bot_profile.http_port, "/shiny_log")
-                if isinstance(shiny_log, list):
-                    current_profile = load_profile(config.data_dir, args.cart)
-                    warning = shiny_warning(
-                        shiny_log,
-                        bot_profile.path / "saves",
-                        current_profile.last_synced_sha256,
-                    )
-                    if warning:
-                        print(warning, flush=True)
+                shiny_log_on_stop = fetch_json(bot_profile.http_port, "/shiny_log")
                 break
             time.sleep(0.2)
         if stop_requested and bot_run.process.poll() is None:
             stop_bot(bot_run)
+
+        clean_exit = stop_requested or bot_run.process.returncode == 0
+        if profile.writable and clean_exit:
+            latest = latest_snapshot(bot_profile.path / "saves")
+            if latest is not None:
+                try:
+                    with CartLock(config.data_dir):
+                        result = sync_snapshot(
+                            config.data_dir,
+                            args.cart,
+                            backend,
+                            latest,
+                            status=lambda message: print(f"  [final sync] {message}...", flush=True),
+                        )
+                    if result.wrote:
+                        print(f"[final sync] synced {latest.name} -> {result.core_sha256[:12]}")
+                    else:
+                        print("[final sync] latest save already synced")
+                except (SyncError, SessionError) as error:
+                    print(f"[final sync] failed: {error}")
+
+        if isinstance(shiny_log_on_stop, list):
+            current_profile = load_profile(config.data_dir, args.cart)
+            warning = shiny_warning(
+                shiny_log_on_stop,
+                bot_profile.path / "saves",
+                current_profile.last_synced_sha256,
+            )
+            if warning:
+                print(warning, flush=True)
+
         if stop_requested:
             print("stopped by request")
+        elif clean_exit:
+            print("bot exited with 0")
         else:
-            print(f"bot exited with {bot_run.process.returncode}")
+            print(f"bot exited with {bot_run.process.returncode}; automatic sync skipped")
         return 0
     finally:
         if live_stats is not None:
             live_stats.stop()
-        if service is not None:
-            service.stop()
         if bot_run is not None and bot_run.process.poll() is None:
             stop_bot(bot_run)
         lock.release()
@@ -759,8 +765,8 @@ def cmd_stop(args: argparse.Namespace) -> int:
         if args.no_wait:
             print("error: --checkpoint cannot be combined with --no-wait", file=sys.stderr)
             return 2
-        if config.pokebot is None:
-            print("error: pokebot not configured; run pbg3 init", file=sys.stderr)
+        if config.pokebot is None or config.flashgbx is None:
+            print("error: pokebot and FlashGBX must be configured; run pbg3 init", file=sys.stderr)
             return 2
         if state.http_port is None:
             print("error: session has no HTTP port", file=sys.stderr)
@@ -769,6 +775,7 @@ def cmd_stop(args: argparse.Namespace) -> int:
         if not profile.writable:
             print("profile is read-only; refusing checkpoint; stopping normally")
         else:
+            backend = FlashGBX(config.flashgbx, config.data_dir)
             saves_dir = config.pokebot / "profiles" / f"pbg3-{state.label}" / "saves"
             before = (
                 {path.name for path in saves_dir.glob("*.sav")}
@@ -777,15 +784,27 @@ def cmd_stop(args: argparse.Namespace) -> int:
             )
             try:
                 request_checkpoint(state.http_port)
-                snapshot = wait_for_checkpoint(
-                    config.data_dir,
-                    state.label,
+                snapshot = wait_for_checkpoint_snapshot(
                     saves_dir,
                     before,
                     status=lambda message: print(f"  {message}...", flush=True),
                 )
-                print(f"checkpoint synced: {snapshot}")
-            except CheckpointError as error:
+                print(f"checkpoint save detected: {snapshot}")
+                with CartLock(config.data_dir):
+                    result = sync_snapshot(
+                        config.data_dir,
+                        state.label,
+                        backend,
+                        snapshot,
+                        stable_seconds=0,
+                        status=lambda message: print(f"  [sync] {message}...", flush=True),
+                    )
+                if result.wrote:
+                    print(f"checkpoint synced: {snapshot}")
+                    print(f"pre-write backup: {result.pre_write_backup}")
+                else:
+                    print("checkpoint save already synced")
+            except (CheckpointError, SyncError) as error:
                 print(f"checkpoint failed: {error}")
                 print("stopping without a checkpoint write")
 

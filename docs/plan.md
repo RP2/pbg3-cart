@@ -132,7 +132,9 @@ Acceptance:
 
 Deliverables:
 
-- Watch `profiles/<name>/saves/`.
+- In-game saves stay local during the session; no per-save cartridge writes.
+- One final sync of the latest completed snapshot on clean close/stop.
+- Manual `pbg3 sync` for the latest snapshot.
 - Debounce on size and repeatable hash.
 - Pre-write backup, write first 128 KiB, readback verify.
 - Rolling backups (10) plus never-pruned pre-write backup.

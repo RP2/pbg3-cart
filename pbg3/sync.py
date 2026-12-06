@@ -7,8 +7,6 @@ import time
 from dataclasses import dataclass, replace
 from datetime import datetime
 from pathlib import Path
-from queue import Empty, Queue
-from threading import Event, Thread
 from typing import Callable, Protocol
 
 from .cart import load_profile, profile_dir, write_profile
@@ -229,85 +227,3 @@ def sync_snapshot(
         rolling_backup=rolling,
         readback_sha256=readback_sha256,
     )
-
-
-def _stat_key(path: Path) -> tuple[int, int] | None:
-    try:
-        stat = path.stat()
-    except OSError:
-        return None
-    return stat.st_size, stat.st_mtime_ns
-
-
-class SyncService:
-    """Watch a saves directory and sync new snapshots on one worker thread."""
-
-    def __init__(
-        self,
-        saves_dir: Path,
-        sync_fn: Callable[[Path], SyncResult],
-        log: Callable[[str], None] | None = None,
-    ):
-        self.saves_dir = Path(saves_dir)
-        self.sync_fn = sync_fn
-        self.log = log or (lambda message: None)
-        self.queue: Queue[Path] = Queue()
-        self.stop_event = Event()
-        self._threads: list[Thread] = []
-        self._seen: dict[str, tuple[int, int] | None] = {}
-
-    def start(self) -> None:
-        if self.saves_dir.is_dir():
-            try:
-                for path in self.saves_dir.glob("*.sav"):
-                    self._seen[path.name] = _stat_key(path)
-            except OSError:
-                pass
-        latest = latest_snapshot(self.saves_dir)
-        if latest is not None:
-            self.queue.put(latest)
-        self._threads = [
-            Thread(target=self._watch, name="pbg3-save-watch", daemon=True),
-            Thread(target=self._work, name="pbg3-save-sync", daemon=True),
-        ]
-        for thread in self._threads:
-            thread.start()
-
-    def stop(self, timeout: float = 30.0) -> None:
-        self.stop_event.set()
-        for thread in self._threads:
-            thread.join(timeout=timeout)
-
-    def _watch(self) -> None:
-        while not self.stop_event.is_set():
-            try:
-                paths = list(self.saves_dir.glob("*.sav")) if self.saves_dir.is_dir() else []
-            except OSError:
-                paths = []
-            for path in paths:
-                key = _stat_key(path)
-                if key is None:
-                    continue
-                if self._seen.get(path.name) != key:
-                    self._seen[path.name] = key
-                    self.queue.put(path)
-            self.stop_event.wait(0.5)
-
-    def _work(self) -> None:
-        while not self.stop_event.is_set():
-            try:
-                path = self.queue.get(timeout=0.5)
-            except Empty:
-                continue
-            try:
-                result = self.sync_fn(path)
-            except Exception as error:
-                self.log(f"sync failed for {path.name}: {error}")
-                continue
-            if result.wrote:
-                self.log(
-                    f"synced {path.name} -> {result.core_sha256[:12]} "
-                    f"(backup: {result.pre_write_backup})"
-                )
-            else:
-                self.log(f"snapshot {path.name} already synced")

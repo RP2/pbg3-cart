@@ -1,4 +1,4 @@
-"""Checkpoint control: switch pokebot to SaveAndQuit and wait for sync."""
+"""Checkpoint control: switch pokebot to SaveAndQuit and wait for its save."""
 
 from __future__ import annotations
 
@@ -9,13 +9,12 @@ import urllib.request
 from pathlib import Path
 from typing import Callable
 
-from .cart import load_profile
-from .saves import cart_save_from_backup, sha256_bytes
+from .saves import cart_save_from_backup
 from .sync import stable_snapshot
 
 
 class CheckpointError(RuntimeError):
-    """Raised when the checkpoint cannot be requested or verified."""
+    """Raised when the checkpoint cannot be requested or found."""
 
 
 def request_checkpoint(port: int, timeout: float = 5.0) -> None:
@@ -33,9 +32,7 @@ def request_checkpoint(port: int, timeout: float = 5.0) -> None:
         raise CheckpointError(f"could not request checkpoint: {error}") from error
 
 
-def wait_for_checkpoint(
-    data_dir: Path,
-    label: str,
+def wait_for_checkpoint_snapshot(
     saves_dir: Path,
     before: set[str],
     *,
@@ -45,7 +42,6 @@ def wait_for_checkpoint(
     status: Callable[[str], None] | None = None,
 ) -> Path:
     report = status or (lambda message: None)
-    data_dir = Path(data_dir)
     saves_dir = Path(saves_dir)
     deadline = time.monotonic() + timeout
     announced = False
@@ -58,10 +54,9 @@ def wait_for_checkpoint(
                 for path in saves_dir.glob("*.sav")
                 if path.is_file() and path.name not in before
             ]
-        if candidates:
-            if not announced:
-                report("checkpoint save detected; waiting for verified sync")
-                announced = True
+        if candidates and not announced:
+            report("checkpoint save detected; waiting for it to stabilize")
+            announced = True
         for candidate in sorted(
             candidates, key=lambda path: path.stat().st_mtime_ns, reverse=True
         ):
@@ -71,15 +66,12 @@ def wait_for_checkpoint(
                     timeout=min(15.0, max(1.0, deadline - time.monotonic())),
                     stable_seconds=stable_seconds,
                 )
-                core = cart_save_from_backup(data)
+                cart_save_from_backup(data)
             except Exception:
                 continue
-            digest = sha256_bytes(core)
-            profile = load_profile(data_dir, label)
-            if profile.last_synced_sha256 == digest:
-                return candidate
+            return candidate
         time.sleep(poll)
     raise CheckpointError(
-        "checkpoint did not reach a synced in-game save; "
+        "checkpoint did not produce a completed in-game save; "
         "progress remains in the bot state"
     )

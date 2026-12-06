@@ -11,7 +11,7 @@ from pbg3.cart import load_profile, write_profile
 from pbg3.checkpoint import (
     CheckpointError,
     request_checkpoint,
-    wait_for_checkpoint,
+    wait_for_checkpoint_snapshot,
 )
 from pbg3.rtc import rtc_trailer_from_datetime
 from pbg3.saves import sha256_bytes
@@ -71,9 +71,7 @@ class CheckpointWaitTests(unittest.TestCase):
                 data_dir,
             )
 
-            result = wait_for_checkpoint(
-                data_dir,
-                "emerald",
+            result = wait_for_checkpoint_snapshot(
                 saves,
                 set(),
                 timeout=2,
@@ -84,14 +82,10 @@ class CheckpointWaitTests(unittest.TestCase):
     def test_timeout_without_snapshot(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            data_dir = root / "data"
-            make_profile(data_dir, make_save())
             saves = root / "saves"
             saves.mkdir()
             with self.assertRaises(CheckpointError):
-                wait_for_checkpoint(
-                    data_dir,
-                    "emerald",
+                wait_for_checkpoint_snapshot(
                     saves,
                     set(),
                     timeout=0.3,
