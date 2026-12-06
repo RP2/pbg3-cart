@@ -34,6 +34,7 @@ pbg3-cart treats the cartridge as the source of truth:
 Planned v1:
 
 - Linux only.
+- Game Boy Advance only. DMG/GBC cartridges are out of scope.
 - GBxCart RW via FlashGBX.
 - English Pokémon Ruby, Sapphire, Emerald, FireRed, and LeafGreen.
 - One cartridge at a time.
@@ -59,7 +60,8 @@ pbg3 sync
 
 - Python 3.11+ CLI, standard library only for v1.
 - Existing pokebot-gen3 install and its `.venv`; existing FlashGBX AppImage.
-- FlashGBX subprocess for all cartridge I/O.
+- FlashGBX subprocess for all cartridge I/O. Every action is a fresh CLI connection that explicitly selects AGB mode.
+- GBA guardrails: require the `Game Boy Advance` platform, a valid boot logo, and a valid header checksum before accepting a cartridge.
 - pokebot GUI subprocess at unthrottled speed; not headless, because the shiny handoff needs the window for manual play.
 - A small pokebot plugin for the `SaveAndQuit` checkpoint mode.
 - HTTP polling for health, Manual-mode transition, and shiny detection.

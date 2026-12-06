@@ -15,6 +15,7 @@ from .tools import (
     has_serial_access,
     probe_flashgbx,
     probe_pokebot,
+    serial_port_users,
     usb_ids,
     udev_rule,
 )
@@ -96,6 +97,16 @@ def run_checks(config: Config) -> list[Check]:
             if ids:
                 detail += f"\n       add: {udev_rule(*ids)}"
             checks.append(Check("fail", "reader", detail))
+        users = serial_port_users(device)
+        if users:
+            checks.append(
+                Check(
+                    "warn",
+                    "reader in use",
+                    f"{device} is open by PID(s) {', '.join(str(pid) for pid in users)}; "
+                    "close or disconnect the FlashGBX GUI",
+                )
+            )
 
     if not (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")):
         checks.append(Check("warn", "display", "no DISPLAY/WAYLAND_DISPLAY; the bot GUI needs one"))

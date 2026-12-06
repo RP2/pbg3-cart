@@ -4,7 +4,7 @@ Glossary only. No implementation details. No spec.
 
 ## Cartridge
 
-The physical Game Boy Advance game cartridge. It contains ROM and cartridge save memory. It is not a live device; it cannot expose console work RAM.
+The physical Game Boy Advance game cartridge. It contains ROM and cartridge save memory. It is not a live device; it cannot expose console work RAM. DMG/GBC cartridges are out of scope.
 
 ## Cartridge save
 

@@ -29,11 +29,17 @@ def make_info(
     rom_size_mib: int = 16,
     rtc: str = "2026-12-06 10:00:00",
     game_name: str = "Pokemon - Emerald Version (USA, Europe)",
+    platform: str = "Game Boy Advance",
+    boot_logo: str = "OK",
+    header_checksum: str = "Valid (0x72)",
 ) -> str:
     return (
+        f"Platform:                {platform}\n"
         f"Game Name:               {game_name}\n"
         f"Game Code and Revision:  AGB-{game_code}-{revision}\n"
         f"Real Time Clock:         {rtc}\n"
+        f"Boot Logo:               {boot_logo}\n"
+        f"Header Checksum:         {header_checksum}\n"
         f"ROM Size:                {rom_size_mib} MiB\n"
         f"Save Type:               1M FLASH (128 KiB)\n"
     )
@@ -79,14 +85,28 @@ class CartInfoTests(unittest.TestCase):
         self.assertEqual(info.revision, 0)
         self.assertEqual(info.rom_size, 16 * 1024 * 1024)
         self.assertTrue(info.has_rtc)
+        self.assertEqual(info.platform, "Game Boy Advance")
 
     def test_rtc_not_available(self):
         info = parse_flashgbx_info(make_info(rtc="Not available"))
         self.assertFalse(info.has_rtc)
 
-    def test_missing_game_code_is_an_error(self):
+    def test_rejects_dmg_platform(self):
         with self.assertRaises(CartError):
-            parse_flashgbx_info("ROM Title:\nBoot Logo: Invalid\nROM Size: 32 MiB\n")
+            parse_flashgbx_info(make_info(platform="Game Boy or Game Boy Color"))
+
+    def test_rejects_invalid_boot_logo(self):
+        with self.assertRaises(CartError):
+            parse_flashgbx_info(make_info(boot_logo="Invalid"))
+
+    def test_rejects_invalid_header_checksum(self):
+        with self.assertRaises(CartError):
+            parse_flashgbx_info(make_info(header_checksum="Invalid (0x00)"))
+
+    def test_missing_game_code_is_an_error(self):
+        text = make_info().replace("Game Code and Revision:  AGB-BPEE-0\n", "")
+        with self.assertRaises(CartError):
+            parse_flashgbx_info(text)
 
 
 class CartProfileTests(unittest.TestCase):
@@ -99,6 +119,7 @@ class CartProfileTests(unittest.TestCase):
 
             self.assertEqual(profile.label, "emerald")
             self.assertEqual(profile.game_code, "BPEE")
+            self.assertEqual(profile.platform, "gba")
             self.assertEqual(profile.rom_source, "dumped")
             self.assertEqual(profile.save_size, CART_SAVE_SIZE)
             self.assertFalse(profile.has_rtc)

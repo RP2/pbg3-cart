@@ -82,6 +82,34 @@ def find_serial_devices() -> list[Path]:
     return sorted(device for device in devices if device.is_char_device())
 
 
+def serial_port_users(path: Path) -> list[int]:
+    """Return PIDs with an open file descriptor for a serial device."""
+    target = str(path)
+    users: list[int] = []
+    try:
+        entries = Path("/proc").iterdir()
+    except OSError:
+        return users
+    for entry in entries:
+        if not entry.name.isdigit():
+            continue
+        try:
+            descriptors = (entry / "fd").iterdir()
+        except OSError:
+            continue
+        try:
+            for descriptor in descriptors:
+                try:
+                    if os.readlink(descriptor) == target:
+                        users.append(int(entry.name))
+                        break
+                except OSError:
+                    continue
+        except OSError:
+            continue
+    return sorted(users)
+
+
 def has_serial_access(path: Path) -> bool:
     return os.access(path, os.R_OK | os.W_OK)
 

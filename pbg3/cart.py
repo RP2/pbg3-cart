@@ -49,12 +49,14 @@ class CartInfo:
     rom_size: int | None
     has_rtc: bool
     save_type: str
+    platform: str
 
 
 @dataclass(frozen=True)
 class CartProfile:
     label: str
     created_at: str
+    platform: str
     rom_sha1: str
     rom_file: str
     rom_source: str
@@ -78,6 +80,7 @@ class CartProfile:
             return cls(
                 label=str(data["label"]),
                 created_at=str(data["created_at"]),
+                platform=str(data.get("platform", "gba")),
                 rom_sha1=str(data["rom_sha1"]),
                 rom_file=str(data["rom_file"]),
                 rom_source=str(data.get("rom_source", "unknown")),
@@ -101,9 +104,32 @@ _FLASHGBX_GAME_NAME = re.compile(r"Game Name:\s+(.+)")
 _FLASHGBX_ROM_SIZE = re.compile(r"ROM Size:\s+(\d+)\s*MiB")
 _FLASHGBX_SAVE_TYPE = re.compile(r"Save Type:\s+(.+)")
 _FLASHGBX_RTC = re.compile(r"Real Time Clock:\s+(.+)")
+_FLASHGBX_PLATFORM = re.compile(r"Platform:\s+(.+)")
+_FLASHGBX_BOOT_LOGO = re.compile(r"Boot Logo:\s+(.+)")
+_FLASHGBX_HEADER_CHECKSUM = re.compile(r"Header Checksum:\s+(.+)")
 
 
 def parse_flashgbx_info(text: str) -> CartInfo:
+    platform_match = _FLASHGBX_PLATFORM.search(text)
+    platform = platform_match.group(1).strip() if platform_match else ""
+    if "Game Boy Advance" not in platform:
+        raise CartError(
+            "not a Game Boy Advance cartridge; this wrapper supports Gen 3 GBA carts only"
+        )
+
+    boot_match = _FLASHGBX_BOOT_LOGO.search(text)
+    if boot_match is None or "OK" not in boot_match.group(1).upper():
+        raise CartError(
+            "invalid GBA boot logo; re-seat and clean the cartridge, "
+            "or this is not a supported GBA cartridge"
+        )
+
+    header_match = _FLASHGBX_HEADER_CHECKSUM.search(text)
+    if header_match is None or not header_match.group(1).strip().upper().startswith("VALID"):
+        raise CartError(
+            "invalid GBA header checksum; re-seat and clean the cartridge"
+        )
+
     game_code_match = _FLASHGBX_GAME_CODE.search(text)
     if game_code_match is None:
         raise CartError("could not read cartridge header; re-seat the cartridge and clean the contacts")
@@ -130,6 +156,7 @@ def parse_flashgbx_info(text: str) -> CartInfo:
         rom_size=rom_size,
         has_rtc=has_rtc,
         save_type=save_type,
+        platform=platform,
     )
 
 
@@ -371,6 +398,7 @@ def add_cart(
             profile = CartProfile(
                 label=label,
                 created_at=datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                platform="gba",
                 rom_sha1=sha1_file(rom_path),
                 rom_file=rom_path.name,
                 rom_source=rom_source,

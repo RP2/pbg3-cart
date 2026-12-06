@@ -51,8 +51,8 @@ Dependency direction: CLI and doctor modules depend on thin adapters. Pure save/
 | Slice | Deliverable | Cart I/O | Hardware gate | Status |
 |---|---|---|---|---|
 | S0 | Python package, config, `doctor`, save/hash helpers, tests | none | none | done |
-| S1 | Read-only probe: reuse or dump ROM, read save, parse header, cart profile | read | reader + Emerald | next |
-| S2 | Write proof: backup, restore identical bytes, readback compare | write, no-op | reader + sacrificial Emerald | |
+| S1 | Read-only probe: reuse or dump ROM, read save, parse header, cart profile | read | reader + Emerald | done |
+| S2 | Write proof: backup, restore identical bytes, readback compare | write, no-op | reader + sacrificial Emerald | next |
 | S3 | Import cart save into bot profile, launch GUI bot, health, stop | none | local ROM/save copies | |
 | S4 | Watch `saves/`, verified sync, rolling backups, manual `sync` | write real | reader + sacrificial Emerald | |
 | S5 | `SaveAndQuit` plugin and `stop --checkpoint` | write real | reader + sacrificial Emerald | |
@@ -80,6 +80,7 @@ Deliverables:
 
 - FlashGBX runner with isolated config and explicit output paths.
 - Reuse a ROM in the bot's `roms/` folder that matches game code and revision; dump once only if absent.
+- GBA-only guardrails: platform, boot logo, and header checksum must validate.
 - Read the save before any ROM dump. Capture RTC when present.
 - Save dump, size check, cartridge header parse.
 - Cart profile create/load with label, ROM hash, save hash.

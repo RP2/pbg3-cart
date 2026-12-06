@@ -30,7 +30,15 @@ class FlashGBXResult:
     def summary(self) -> str:
         if self.error:
             return self.error
-        lines = [line.strip() for line in (self.stdout + "\n" + self.stderr).splitlines() if line.strip()]
+        text = f"{self.stdout}\n{self.stderr}"
+        if "No devices found" in text:
+            return (
+                "no devices found; close or disconnect the FlashGBX GUI, "
+                "replug the reader, then run pbg3 doctor"
+            )
+        if "Access is denied" in text or "Permission denied" in text:
+            return "device access denied; check the udev rule with pbg3 doctor"
+        lines = [line.strip() for line in text.splitlines() if line.strip()]
         return "\n".join(lines[-5:]) if lines else f"exit {self.returncode}"
 
 

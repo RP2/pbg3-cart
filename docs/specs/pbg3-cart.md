@@ -59,6 +59,8 @@ The user interacts with the CLI and the pokebot window. FlashGBX and pokebot are
 ### Upstream facts that shape the contracts
 
 - FlashGBX 5.2.1 CLI actions: `info`, `backup-rom`, `backup-save`, `restore-save`, `erase-save`.
+- The wrapper supports Game Boy Advance cartridges only. It always passes `--mode agb` and requires `Platform: Game Boy Advance`, a valid boot logo, and a valid header checksum. DMG/GBC carts are refused.
+- Each FlashGBX action is a fresh CLI connection: connect, select AGB, read or write, disconnect. It does not rely on the FlashGBX GUI's connection state. If the GUI is connected, the port is busy; close or disconnect the GUI first.
 - FlashGBX exit codes are not trustworthy for save backup/restore. Many failures print an error and return 0. The wrapper verifies output files and readback.
 - `restore-save` prompts before overwriting unless `--overwrite` is passed.
 - `backup-save` prompts if the target exists unless `--overwrite` is passed. Use a fresh path per backup.
