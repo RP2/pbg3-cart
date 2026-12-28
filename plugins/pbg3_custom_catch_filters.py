@@ -445,6 +445,37 @@ ENCOUNTER_TARGETS = {
 }
 
 
+_STAT_NAMES = {
+    "hp": "HP",
+    "attack": "Atk",
+    "defence": "Def",
+    "speed": "Spe",
+    "special_attack": "SpA",
+    "special_defence": "SpD",
+}
+_STAT_ORDER = (
+    "hp",
+    "attack",
+    "defence",
+    "speed",
+    "special_attack",
+    "special_defence",
+)
+
+
+def _format_builds(builds):
+    parts = []
+    for natures, minimums in builds:
+        nature_text = "/".join(sorted(natures))
+        stats = " ".join(
+            f"{_STAT_NAMES[stat]}>={minimums[stat]}"
+            for stat in _STAT_ORDER
+            if stat in minimums
+        )
+        parts.append(f"{nature_text}: {stats}")
+    return " | ".join(parts)
+
+
 def custom_catch_filters(pokemon):
     """Return a target message when the encounter meets a competitive build."""
     try:
@@ -457,22 +488,30 @@ def custom_catch_filters(pokemon):
             builds = TARGETS.get(target_name)
             if builds is None:
                 continue
-            if any(
-                nature in natures
+            matched_builds = [
+                (natures, minimums)
+                for natures, minimums in builds
+                if nature in natures
                 and all(
                     getattr(ivs, stat) >= minimum
                     for stat, minimum in minimums.items()
                 )
-                for natures, minimums in builds
-            ):
-                matches.append(target_name)
+            ]
+            if matched_builds:
+                matches.append((target_name, matched_builds))
 
         if matches:
-            if len(matches) == 1 and matches[0] == species:
-                label = species
-            else:
-                label = f"{species} -> {' / '.join(matches)}"
-            return f"Competitive {label} ({nature}, IV sum {ivs.sum()})"
+            segments = []
+            for target_name, matched_builds in matches:
+                if len(matches) == 1 and target_name == species:
+                    label = species
+                else:
+                    label = f"{species} -> {target_name}"
+                segments.append(f"{label} [{_format_builds(matched_builds)}]")
+            return (
+                f"Competitive {' / '.join(segments)} "
+                f"({nature}, IV sum {ivs.sum()})"
+            )
 
         iv_total = pokemon.ivs.sum()
         if iv_total == 6 * 31:

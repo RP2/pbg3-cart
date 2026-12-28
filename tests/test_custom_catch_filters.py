@@ -92,6 +92,9 @@ class CustomCatchFilterTests(unittest.TestCase):
         result = self.filter(shared)
         self.assertIn("Vaporeon", result)
         self.assertIn("Umbreon", result)
+        self.assertIn("SpA>=28", result)
+        self.assertIn("HP>=28", result)
+        self.assertIn("Def>=28", result)
 
         umbreon = make_pokemon(
             "Eevee", "Careful", FakeIvs(special_attack=10)

@@ -74,7 +74,7 @@ Supported Gen 3 Pokémon profiles are write-enabled by default. Every write stil
 - Real shiny save sync verified on the sacrificial cartridge, with pre-write backup and readback.
 - `SaveAndQuit` checkpoint and `stop --checkpoint` verified on hardware, including cold boot through the intro/title. The mode is also available in the pokebot GUI dropdown.
 - Automatic cart refresh at `run` start; stale bot state is archived.
-- Bundled competitive catch filter in `plugins/pbg3_custom_catch_filters.py`, copied into every bot profile as `customcatchfilters.py`. Covers RSE/FRLG targets; tune `KEY_IV` / `SUPPORT_IV` in the repo file. Shinies are still caught independently.
+- Bundled competitive catch filter in `plugins/pbg3_custom_catch_filters.py`, copied into every bot profile as `customcatchfilters.py`. Covers RSE/FRLG targets; tune `KEY_IV` / `SUPPORT_IV` in the repo file. Match messages show the final target's nature and minimum IVs. Shinies are still caught independently.
 - `Daycare` keeps hatched eggs matching the filter.
 
 Pending:
