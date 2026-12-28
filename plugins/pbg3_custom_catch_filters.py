@@ -12,8 +12,20 @@ KEY_IV = 30
 SUPPORT_IV = 24
 
 
-def _build(natures, **ivs):
-    return frozenset(natures), ivs
+def _build(
+    natures,
+    abilities=None,
+    hidden_power=None,
+    min_hp_damage=70,
+    **ivs,
+):
+    return {
+        "natures": frozenset(natures),
+        "abilities": frozenset(abilities) if abilities else None,
+        "hidden_power": frozenset(hidden_power) if hidden_power else None,
+        "min_hp_damage": min_hp_damage,
+        "ivs": ivs,
+    }
 
 
 # Species: list of (accepted natures, minimum IVs).
@@ -84,6 +96,7 @@ TARGETS = {
     "Salamence": [
         _build(
             ("Adamant", "Jolly"),
+            hidden_power=("Flying",),
             attack=KEY_IV,
             speed=KEY_IV,
             hp=SUPPORT_IV,
@@ -91,6 +104,7 @@ TARGETS = {
         ),
         _build(
             ("Naive", "Hasty", "Rash"),
+            hidden_power=("Grass",),
             attack=KEY_IV,
             special_attack=KEY_IV,
             speed=KEY_IV,
@@ -99,7 +113,13 @@ TARGETS = {
         _build(("Bold",), hp=KEY_IV, defence=KEY_IV, special_defence=SUPPORT_IV),
     ],
     "Gardevoir": [
-        _build(("Timid", "Modest"), special_attack=KEY_IV, speed=KEY_IV, hp=SUPPORT_IV),
+        _build(
+            ("Timid", "Modest"),
+            abilities=("Trace",),
+            special_attack=KEY_IV,
+            speed=KEY_IV,
+            hp=SUPPORT_IV,
+        ),
     ],
     "Breloom": [
         _build(("Adamant", "Jolly"), attack=KEY_IV, speed=KEY_IV, hp=SUPPORT_IV),
@@ -120,10 +140,22 @@ TARGETS = {
         ),
     ],
     "Gyarados": [
-        _build(("Adamant", "Jolly"), attack=KEY_IV, speed=KEY_IV, hp=SUPPORT_IV),
+        _build(
+            ("Adamant", "Jolly"),
+            hidden_power=("Flying",),
+            attack=KEY_IV,
+            speed=KEY_IV,
+            hp=SUPPORT_IV,
+        ),
     ],
     "Starmie": [
-        _build(("Timid", "Modest"), special_attack=KEY_IV, speed=KEY_IV, hp=SUPPORT_IV),
+        _build(
+            ("Timid", "Modest"),
+            abilities=("Natural Cure",),
+            special_attack=KEY_IV,
+            speed=KEY_IV,
+            hp=SUPPORT_IV,
+        ),
     ],
     "Heracross": [
         _build(("Adamant", "Jolly"), attack=KEY_IV, speed=KEY_IV, hp=SUPPORT_IV),
@@ -190,7 +222,13 @@ TARGETS = {
         ),
     ],
     "Skarmory": [
-        _build(("Impish", "Careful"), hp=KEY_IV, defence=KEY_IV, special_defence=SUPPORT_IV),
+        _build(
+            ("Impish", "Careful"),
+            abilities=("Sturdy",),
+            hp=KEY_IV,
+            defence=KEY_IV,
+            special_defence=SUPPORT_IV,
+        ),
     ],
     "Snorlax": [
         _build(
@@ -202,13 +240,25 @@ TARGETS = {
         ),
     ],
     "Blissey": [
-        _build(("Bold", "Calm"), hp=KEY_IV, defence=KEY_IV, special_defence=KEY_IV),
+        _build(
+            ("Bold", "Calm"),
+            abilities=("Natural Cure",),
+            hp=KEY_IV,
+            defence=KEY_IV,
+            special_defence=KEY_IV,
+        ),
     ],
     "Gengar": [
         _build(("Timid", "Modest"), special_attack=KEY_IV, speed=KEY_IV, hp=SUPPORT_IV),
     ],
     "Zapdos": [
-        _build(("Timid", "Modest"), special_attack=KEY_IV, speed=KEY_IV, hp=SUPPORT_IV),
+        _build(
+            ("Timid", "Modest"),
+            hidden_power=("Ice", "Grass"),
+            special_attack=KEY_IV,
+            speed=KEY_IV,
+            hp=SUPPORT_IV,
+        ),
     ],
     "Suicune": [
         _build(
@@ -220,27 +270,59 @@ TARGETS = {
         ),
     ],
     "Raikou": [
-        _build(("Timid", "Modest"), special_attack=KEY_IV, speed=KEY_IV, hp=SUPPORT_IV),
+        _build(
+            ("Timid", "Modest"),
+            hidden_power=("Ice", "Grass"),
+            special_attack=KEY_IV,
+            speed=KEY_IV,
+            hp=SUPPORT_IV,
+        ),
     ],
     "Moltres": [
-        _build(("Timid", "Modest"), special_attack=KEY_IV, speed=KEY_IV, hp=SUPPORT_IV),
+        _build(
+            ("Timid", "Modest"),
+            hidden_power=("Grass",),
+            special_attack=KEY_IV,
+            speed=KEY_IV,
+            hp=SUPPORT_IV,
+        ),
     ],
     "Magneton": [
         _build(
             ("Modest", "Timid"),
+            abilities=("Magnet Pull",),
+            hidden_power=("Ice", "Fire"),
             special_attack=KEY_IV,
             hp=KEY_IV,
             special_defence=SUPPORT_IV,
         ),
     ],
     "Dugtrio": [
-        _build(("Adamant", "Jolly"), attack=KEY_IV, speed=KEY_IV, hp=SUPPORT_IV),
+        _build(
+            ("Adamant", "Jolly"),
+            abilities=("Arena Trap",),
+            attack=KEY_IV,
+            speed=KEY_IV,
+            hp=SUPPORT_IV,
+        ),
     ],
     "Aerodactyl": [
-        _build(("Adamant", "Jolly"), attack=KEY_IV, speed=KEY_IV, hp=SUPPORT_IV),
+        _build(
+            ("Adamant", "Jolly"),
+            abilities=("Rock Head",),
+            attack=KEY_IV,
+            speed=KEY_IV,
+            hp=SUPPORT_IV,
+        ),
     ],
     "Jolteon": [
-        _build(("Timid", "Modest"), special_attack=KEY_IV, speed=KEY_IV, hp=SUPPORT_IV),
+        _build(
+            ("Timid", "Modest"),
+            hidden_power=("Ice", "Grass"),
+            special_attack=KEY_IV,
+            speed=KEY_IV,
+            hp=SUPPORT_IV,
+        ),
     ],
     "Vaporeon": [
         _build(
@@ -281,7 +363,14 @@ TARGETS = {
         ),
     ],
     "Houndoom": [
-        _build(("Timid", "Modest"), special_attack=KEY_IV, speed=KEY_IV, hp=SUPPORT_IV),
+        _build(
+            ("Timid", "Modest"),
+            abilities=("Flash Fire",),
+            hidden_power=("Grass",),
+            special_attack=KEY_IV,
+            speed=KEY_IV,
+            hp=SUPPORT_IV,
+        ),
     ],
     "Scizor": [
         _build(
@@ -302,7 +391,13 @@ TARGETS = {
         ),
     ],
     "Alakazam": [
-        _build(("Timid", "Modest"), special_attack=KEY_IV, speed=KEY_IV, hp=SUPPORT_IV),
+        _build(
+            ("Timid", "Modest"),
+            abilities=("Synchronize",),
+            special_attack=KEY_IV,
+            speed=KEY_IV,
+            hp=SUPPORT_IV,
+        ),
     ],
     "Medicham": [
         _build(("Adamant", "Jolly"), attack=KEY_IV, speed=KEY_IV, hp=SUPPORT_IV),
@@ -329,6 +424,7 @@ TARGETS = {
     "Marowak": [
         _build(
             ("Adamant", "Brave"),
+            abilities=("Rock Head",),
             attack=KEY_IV,
             hp=KEY_IV,
             defence=SUPPORT_IV,
@@ -338,6 +434,7 @@ TARGETS = {
     "Rhydon": [
         _build(
             ("Adamant", "Impish"),
+            abilities=("Rock Head",),
             attack=KEY_IV,
             hp=KEY_IV,
             defence=SUPPORT_IV,
@@ -413,15 +510,47 @@ _STAT_ORDER = (
 
 def _format_builds(builds):
     parts = []
-    for natures, minimums in builds:
-        nature_text = "/".join(sorted(natures))
+    for build in builds:
+        nature_text = "/".join(sorted(build["natures"]))
         stats = " ".join(
-            f"{_STAT_NAMES[stat]}>={minimums[stat]}"
+            f"{_STAT_NAMES[stat]}>={build['ivs'][stat]}"
             for stat in _STAT_ORDER
-            if stat in minimums
+            if stat in build["ivs"]
         )
-        parts.append(f"{nature_text}: {stats}")
+        extras = []
+        if build["abilities"]:
+            extras.append("Ability " + "/".join(sorted(build["abilities"])))
+        if build["hidden_power"]:
+            extras.append(
+                "HP "
+                + "/".join(sorted(build["hidden_power"]))
+                + f" {build['min_hp_damage']}+"
+            )
+        suffix = f" [{'; '.join(extras)}]" if extras else ""
+        parts.append(f"{nature_text}: {stats}{suffix}")
     return " | ".join(parts)
+
+
+def _build_matches(build, pokemon, nature, ivs):
+    if nature not in build["natures"]:
+        return False
+    if not all(
+        getattr(ivs, stat) >= minimum
+        for stat, minimum in build["ivs"].items()
+    ):
+        return False
+    if build["abilities"] is not None:
+        ability = getattr(pokemon, "ability", None)
+        if getattr(ability, "name", None) not in build["abilities"]:
+            return False
+    if build["hidden_power"] is not None:
+        hidden_power = getattr(pokemon, "hidden_power_type", None)
+        if getattr(hidden_power, "name", None) not in build["hidden_power"]:
+            return False
+        damage = getattr(pokemon, "hidden_power_damage", 0)
+        if not isinstance(damage, int) or damage < build["min_hp_damage"]:
+            return False
+    return True
 
 
 def custom_catch_filters(pokemon):
@@ -439,13 +568,7 @@ def custom_catch_filters(pokemon):
             if builds is None:
                 continue
             matched_builds = [
-                (natures, minimums)
-                for natures, minimums in builds
-                if nature in natures
-                and all(
-                    getattr(ivs, stat) >= minimum
-                    for stat, minimum in minimums.items()
-                )
+                build for build in builds if _build_matches(build, pokemon, nature, ivs)
             ]
             if matched_builds:
                 matches.append((target_name, matched_builds))

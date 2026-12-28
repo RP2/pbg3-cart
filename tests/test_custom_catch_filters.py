@@ -45,11 +45,22 @@ class FakeIvs:
         )
 
 
-def make_pokemon(species: str, nature: str, ivs: FakeIvs):
+def make_pokemon(
+    species: str,
+    nature: str,
+    ivs: FakeIvs,
+    *,
+    ability: str | None = None,
+    hidden_power: str | None = None,
+    hidden_power_damage: int = 70,
+):
     return SimpleNamespace(
         species=SimpleNamespace(name=species),
         nature=SimpleNamespace(name=nature),
         ivs=ivs,
+        ability=SimpleNamespace(name=ability) if ability else None,
+        hidden_power_type=SimpleNamespace(name=hidden_power) if hidden_power else None,
+        hidden_power_damage=hidden_power_damage,
     )
 
 
@@ -132,7 +143,7 @@ class CustomCatchFilterTests(unittest.TestCase):
             self.assertFalse(self.filter(make_pokemon(species, nature, ivs)))
 
     def test_eevee_can_match_multiple_evolution_targets(self):
-        jolteon = make_pokemon("Eevee", "Timid", FakeIvs())
+        jolteon = make_pokemon("Eevee", "Timid", FakeIvs(), hidden_power="Ice")
         self.assertIn("Eevee -> Jolteon", self.filter(jolteon))
 
         shared = make_pokemon("Eevee", "Bold", FakeIvs())
@@ -159,6 +170,32 @@ class CustomCatchFilterTests(unittest.TestCase):
     def test_returns_false_for_ordinary_encounter(self):
         ivs = FakeIvs(10, 12, 11, 9, 13, 8)
         self.assertFalse(self.filter(make_pokemon("Zigzagoon", "Modest", ivs)))
+
+    def test_ability_requirement(self):
+        ivs = FakeIvs(hp=30, attack=30, defence=30, speed=31, special_attack=31, special_defence=30)
+        good = make_pokemon("Starmie", "Timid", ivs, ability="Natural Cure")
+        result = self.filter(good)
+        self.assertIn("Competitive Starmie", result)
+        self.assertIn("Ability Natural Cure", result)
+        bad = make_pokemon("Starmie", "Timid", ivs, ability="Illuminate")
+        self.assertFalse(self.filter(bad))
+
+    def test_hidden_power_requirement(self):
+        ivs = FakeIvs(hp=30, attack=30, defence=30, speed=31, special_attack=31, special_defence=30)
+        good = make_pokemon(
+            "Zapdos", "Timid", ivs, hidden_power="Ice", hidden_power_damage=70
+        )
+        result = self.filter(good)
+        self.assertIn("Competitive Zapdos", result)
+        self.assertIn("HP Grass/Ice 70+", result)
+        wrong_type = make_pokemon(
+            "Zapdos", "Timid", ivs, hidden_power="Water", hidden_power_damage=70
+        )
+        self.assertFalse(self.filter(wrong_type))
+        weak = make_pokemon(
+            "Zapdos", "Timid", ivs, hidden_power="Ice", hidden_power_damage=60
+        )
+        self.assertFalse(self.filter(weak))
 
 
 if __name__ == "__main__":
