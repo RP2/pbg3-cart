@@ -90,7 +90,7 @@ The user interacts with the CLI and the pokebot window. FlashGBX and pokebot are
 4. Read the cartridge save. Refuse new or blank saves until the user has created a save on hardware.
 5. Derive the save fingerprint and resolve the cartridge profile. On fingerprint mismatch, refuse and ask for a relabel. A new game on the same cart requires a new label.
 6. Reconcile the cartridge save with the last synced hash.
-7. Prepare a bot profile, unique HTTP port, and per-cartridge configuration.
+7. Prepare a bot profile, unique HTTP port, per-cartridge configuration, and the bundled competitive catch filter.
 8. Start the bot GUI using the selected initial mode. Manual starts at 1× with video on; hunt modes start at speed 0 with video off. Audio stays on. Wait for HTTP health; attach the watcher.
 9. Run until explicit stop, signal, or fatal error.
 10. On stop, optionally run the `SaveAndQuit` checkpoint, wait for the in-game save snapshot, sync it, verify, and report.

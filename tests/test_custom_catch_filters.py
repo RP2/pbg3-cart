@@ -1,0 +1,89 @@
+import importlib.util
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+
+
+def load_filter():
+    path = (
+        Path(__file__).resolve().parents[1] / "plugins" / "pbg3_custom_catch_filters.py"
+    )
+    spec = importlib.util.spec_from_file_location("pbg3_custom_catch_filters", path)
+    module = importlib.util.module_from_spec(spec)
+    assert spec.loader is not None
+    spec.loader.exec_module(module)
+    return module.custom_catch_filters
+
+
+class FakeIvs:
+    def __init__(
+        self,
+        hp=31,
+        attack=31,
+        defence=31,
+        speed=31,
+        special_attack=31,
+        special_defence=31,
+    ):
+        self.hp = hp
+        self.attack = attack
+        self.defence = defence
+        self.speed = speed
+        self.special_attack = special_attack
+        self.special_defence = special_defence
+
+    def sum(self):
+        return (
+            self.hp
+            + self.attack
+            + self.defence
+            + self.speed
+            + self.special_attack
+            + self.special_defence
+        )
+
+
+def make_pokemon(species: str, nature: str, ivs: FakeIvs):
+    return SimpleNamespace(
+        species=SimpleNamespace(name=species),
+        nature=SimpleNamespace(name=nature),
+        ivs=ivs,
+    )
+
+
+class CustomCatchFilterTests(unittest.TestCase):
+    def setUp(self):
+        self.filter = load_filter()
+
+    def test_matches_competitive_metagross(self):
+        pokemon = make_pokemon("Metagross", "Adamant", FakeIvs())
+        result = self.filter(pokemon)
+        self.assertIn("Competitive Metagross", result)
+
+    def test_rejects_wrong_nature_or_low_key_iv(self):
+        ivs = FakeIvs(hp=30, attack=31, defence=30, speed=31, special_attack=30, special_defence=30)
+        self.assertFalse(self.filter(make_pokemon("Metagross", "Modest", ivs)))
+        self.assertFalse(
+            self.filter(
+                make_pokemon("Metagross", "Adamant", FakeIvs(attack=20, speed=31))
+            )
+        )
+
+    def test_matches_one_time_roamer_target(self):
+        pokemon = make_pokemon("Latios", "Timid", FakeIvs())
+        result = self.filter(pokemon)
+        self.assertIn("Competitive Latios", result)
+
+    def test_keeps_rare_iv_fallbacks(self):
+        perfect = make_pokemon("Pidgey", "Hardy", FakeIvs())
+        self.assertIn("perfect IVs", self.filter(perfect))
+        zero = make_pokemon("Pidgey", "Hardy", FakeIvs(0, 0, 0, 0, 0, 0))
+        self.assertIn("all 0 IVs", self.filter(zero))
+
+    def test_returns_false_for_ordinary_encounter(self):
+        ivs = FakeIvs(10, 12, 11, 9, 13, 8)
+        self.assertFalse(self.filter(make_pokemon("Zigzagoon", "Modest", ivs)))
+
+
+if __name__ == "__main__":
+    unittest.main()

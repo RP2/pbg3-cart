@@ -69,6 +69,26 @@ class ProfilePreparationTests(unittest.TestCase):
             self.assertEqual(profile.http_port, 0) if False else None
             self.assertGreater(profile.http_port, 0)
             self.assertTrue((bot / "plugins" / "pbg3_save_and_quit.py").is_file())
+            source = Path(__file__).resolve().parents[1] / "plugins" / "pbg3_custom_catch_filters.py"
+            self.assertEqual(
+                (profile.path / "customcatchfilters.py").read_bytes(), source.read_bytes()
+            )
+
+    def test_custom_catch_filters_are_updated_on_existing_profile(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            config, _, _ = make_config(root)
+            profile = load_profile(config.data_dir, "emerald")
+            target = config.pokebot / "profiles" / "pbg3-emerald"
+            target.mkdir(parents=True)
+            (target / "customcatchfilters.py").write_text("old filter")
+
+            prepare_bot_profile(config, profile)
+
+            source = Path(__file__).resolve().parents[1] / "plugins" / "pbg3_custom_catch_filters.py"
+            self.assertEqual(
+                (target / "customcatchfilters.py").read_bytes(), source.read_bytes()
+            )
 
     def test_existing_state_and_save_are_archived(self):
         with tempfile.TemporaryDirectory() as directory:

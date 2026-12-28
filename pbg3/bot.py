@@ -59,6 +59,18 @@ def install_checkpoint_plugin(config: Config) -> Path:
     return target
 
 
+def install_custom_catch_filters(profile_path: Path) -> Path:
+    source = (
+        Path(__file__).resolve().parents[1] / "plugins" / "pbg3_custom_catch_filters.py"
+    )
+    if not source.is_file():
+        raise BotError(f"custom catch filter not found: {source}")
+    target = Path(profile_path) / "customcatchfilters.py"
+    if not target.is_file() or target.read_bytes() != source.read_bytes():
+        shutil.copyfile(source, target)
+    return target
+
+
 def _write_atomic(path: Path, text: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_name(path.name + ".tmp")
@@ -90,6 +102,7 @@ def prepare_bot_profile(config: Config, profile: CartProfile) -> BotProfile:
     name = f"pbg3-{profile.label}"
     profile_path = bot_root / "profiles" / name
     profile_path.mkdir(parents=True, exist_ok=True)
+    install_custom_catch_filters(profile_path)
 
     cart_save = Path(config.data_dir) / "carts" / profile.label / "cart-save.sav"
     if not cart_save.is_file():
