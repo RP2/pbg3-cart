@@ -74,6 +74,20 @@ class CustomCatchFilterTests(unittest.TestCase):
         result = self.filter(pokemon)
         self.assertIn("Competitive Latios", result)
 
+    def test_matches_base_form_for_starters_gifts_and_eggs(self):
+        charmander = make_pokemon("Charmander", "Timid", FakeIvs())
+        self.assertIn("Charmander -> Charizard", self.filter(charmander))
+
+        beldum = make_pokemon("Beldum", "Adamant", FakeIvs())
+        self.assertIn("Beldum -> Metagross", self.filter(beldum))
+
+        feebas = make_pokemon("Feebas", "Bold", FakeIvs())
+        self.assertIn("Feebas -> Milotic", self.filter(feebas))
+
+    def test_eevee_can_match_multiple_evolution_targets(self):
+        eevee = make_pokemon("Eevee", "Timid", FakeIvs())
+        self.assertIn("Eevee -> Jolteon", self.filter(eevee))
+
     def test_keeps_rare_iv_fallbacks(self):
         perfect = make_pokemon("Pidgey", "Hardy", FakeIvs())
         self.assertIn("perfect IVs", self.filter(perfect))

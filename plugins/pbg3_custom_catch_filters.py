@@ -382,11 +382,78 @@ TARGETS = {
 }
 
 
+# Encounter species that evolve into (or hatch from) a target final form.
+# This makes starters, eggs, gifts, and wild base forms work with one table.
+ENCOUNTER_TARGETS = {
+    "Bulbasaur": ("Venusaur",),
+    "Ivysaur": ("Venusaur",),
+    "Charmander": ("Charizard",),
+    "Charmeleon": ("Charizard",),
+    "Squirtle": ("Blastoise",),
+    "Wartortle": ("Blastoise",),
+    "Treecko": ("Sceptile",),
+    "Grovyle": ("Sceptile",),
+    "Torchic": ("Blaziken",),
+    "Combusken": ("Blaziken",),
+    "Mudkip": ("Swampert",),
+    "Marshtomp": ("Swampert",),
+    "Beldum": ("Metagross",),
+    "Metang": ("Metagross",),
+    "Bagon": ("Salamence",),
+    "Shelgon": ("Salamence",),
+    "Ralts": ("Gardevoir",),
+    "Kirlia": ("Gardevoir",),
+    "Shroomish": ("Breloom",),
+    "Slakoth": ("Slaking",),
+    "Vigoroth": ("Slaking",),
+    "Wynaut": ("Wobbuffet",),
+    "Feebas": ("Milotic",),
+    "Magikarp": ("Gyarados",),
+    "Staryu": ("Starmie",),
+    "Trapinch": ("Flygon",),
+    "Vibrava": ("Flygon",),
+    "Horsea": ("Kingdra",),
+    "Seadra": ("Kingdra",),
+    "Lotad": ("Ludicolo",),
+    "Lombre": ("Ludicolo",),
+    "Makuhita": ("Hariyama",),
+    "Larvitar": ("Tyranitar",),
+    "Pupitar": ("Tyranitar",),
+    "Chansey": ("Blissey",),
+    "Gastly": ("Gengar",),
+    "Haunter": ("Gengar",),
+    "Magnemite": ("Magneton",),
+    "Diglett": ("Dugtrio",),
+    "Eevee": ("Jolteon", "Vaporeon", "Umbreon"),
+    "Porygon": ("Porygon2",),
+    "Pineco": ("Forretress",),
+    "Shellder": ("Cloyster",),
+    "Baltoy": ("Claydol",),
+    "Koffing": ("Weezing",),
+    "Houndour": ("Houndoom",),
+    "Scyther": ("Scizor",),
+    "Machop": ("Machamp",),
+    "Machoke": ("Machamp",),
+    "Abra": ("Alakazam",),
+    "Kadabra": ("Alakazam",),
+    "Meditite": ("Medicham",),
+    "Dratini": ("Dragonite",),
+    "Dragonair": ("Dragonite",),
+    "Onix": ("Steelix",),
+    "Cubone": ("Marowak",),
+    "Rhyhorn": ("Rhydon",),
+}
+
+
 def custom_catch_filters(pokemon):
     """Return a target message when the encounter meets a competitive build."""
     try:
-        builds = TARGETS.get(pokemon.species.name)
-        if builds is not None:
+        species = pokemon.species.name
+        target_names = ENCOUNTER_TARGETS.get(species, (species,))
+        for target_name in target_names:
+            builds = TARGETS.get(target_name)
+            if builds is None:
+                continue
             nature = pokemon.nature.name
             ivs = pokemon.ivs
             for natures, minimums in builds:
@@ -395,10 +462,12 @@ def custom_catch_filters(pokemon):
                     for stat, minimum in minimums.items()
                 ):
                     iv_total = ivs.sum()
-                    return (
-                        f"Competitive {pokemon.species.name} "
-                        f"({nature}, IV sum {iv_total})"
+                    label = (
+                        species
+                        if species == target_name
+                        else f"{species} -> {target_name}"
                     )
+                    return f"Competitive {label} ({nature}, IV sum {iv_total})"
 
         iv_total = pokemon.ivs.sum()
         if iv_total == 6 * 31:
