@@ -4,7 +4,7 @@ from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
-from pbg3.tui import _advanced_menu, _choose_mode, run_tui
+from pbg3.tui import _advanced_menu, _choose_mode, _run, run_tui
 
 
 class ModeMenuTests(unittest.TestCase):
@@ -88,7 +88,15 @@ class RunMenuTests(unittest.TestCase):
             "pbg3.tui.load_config", return_value=MagicMock(data_dir=Path("/tmp"))
         ), patch("pbg3.tui._advanced_menu") as advanced, redirect_stdout(io.StringIO()):
             self.assertEqual(run_tui(), 0)
-        advanced.assert_called_once_with(Path("/tmp"))
+        advanced.assert_called_once_with(Path("/tmp"), None)
+
+    def test_run_forwards_custom_config_path(self):
+        with patch("pbg3.tui.subprocess.Popen") as popen:
+            popen.return_value.wait.return_value = 0
+            self.assertEqual(_run("doctor", config_path=Path("/tmp/c.toml")), 0)
+        command = popen.call_args.args[0]
+        self.assertEqual(command[:4], [command[0], command[1], "--config", "/tmp/c.toml"])
+        self.assertEqual(command[-1], "doctor")
 
 
 if __name__ == "__main__":

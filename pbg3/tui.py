@@ -34,9 +34,13 @@ def _pause() -> None:
         pass
 
 
-def _run(*args: str) -> int:
+def _run(*args: str, config_path: Path | None = None) -> int:
+    command = [sys.executable, str(ENTRYPOINT)]
+    if config_path is not None:
+        command.extend(["--config", str(config_path)])
+    command.extend(args)
     process = subprocess.Popen(
-        [sys.executable, str(ENTRYPOINT), *args],
+        command,
         cwd=ENTRYPOINT.parent,
         start_new_session=True,
     )
@@ -114,14 +118,25 @@ def _choose_mode() -> str:
         return choice
 
 
-def _start_run(data_dir: Path, label: str, mode: str) -> int:
+def _run_command(config_path: Path | None, *args: str) -> int:
+    if config_path is None:
+        return _run(*args)
+    return _run(*args, config_path=config_path)
+
+
+def _start_run(
+    data_dir: Path,
+    label: str,
+    mode: str,
+    config_path: Path | None = None,
+) -> int:
     state = read_state(data_dir)
     if state is not None and is_pid_alive(state.wrapper_pid):
         print(f"Session already active: {state.label} (pid {state.wrapper_pid})")
         return 1
     print(f"Starting {label} in {mode}.")
     print("The pokebot GUI shows live stats. Press Ctrl+C here to stop and return to the menu.")
-    return _run("run", "--cart", label, "--mode", mode)
+    return _run_command(config_path, "run", "--cart", label, "--mode", mode)
 
 
 def _menu_text(config_path: Path | None) -> tuple[Path, str]:
@@ -135,7 +150,7 @@ def _menu_text(config_path: Path | None) -> tuple[Path, str]:
     return data_dir, status
 
 
-def _advanced_menu(data_dir: Path) -> None:
+def _advanced_menu(data_dir: Path, config_path: Path | None = None) -> None:
     while True:
         _clear()
         print(f"{BOLD}Advanced{RESET}")
@@ -155,7 +170,7 @@ def _advanced_menu(data_dir: Path) -> None:
             if label:
                 print("This restores the identical save core; it consumes a flash write cycle.")
                 if input("Type WRITE to continue: ").strip() == "WRITE":
-                    _run("write-test", "--cart", label, "--confirm")
+                    _run_command(config_path, "write-test", "--cart", label, "--confirm")
             _pause()
         elif choice == "2":
             label = _choose_profile(data_dir)
@@ -163,7 +178,7 @@ def _advanced_menu(data_dir: Path) -> None:
                 print(f"This removes local profile, backups, logs, and bot profile for {label}.")
                 print("The physical cartridge is not touched. Shared ROMs stay.")
                 if input(f"Type {label} to confirm: ").strip() == label:
-                    _run("remove", "--cart", label, "--confirm")
+                    _run_command(config_path, "remove", "--cart", label, "--confirm")
                 else:
                     print("Canceled.")
             _pause()
@@ -210,44 +225,44 @@ def run_tui(config_path: Path | None = None) -> int:
         data_dir = config.data_dir
 
         if choice == "1":
-            _run("doctor")
+            _run_command(config_path, "doctor")
             _pause()
         elif choice == "2":
-            _run("carts")
+            _run_command(config_path, "carts")
             _pause()
         elif choice == "3":
             label = input("New cartridge label: ").strip()
             if label:
-                _run("add", label)
+                _run_command(config_path, "add", label)
             _pause()
         elif choice == "4":
             label = _choose_profile(data_dir)
             if label:
-                _run("refresh", "--cart", label)
+                _run_command(config_path, "refresh", "--cart", label)
             _pause()
         elif choice == "5":
             label = _choose_profile(data_dir)
             if label:
                 mode = _choose_mode()
-                if _start_run(data_dir, label, mode) != 0:
+                if _start_run(data_dir, label, mode, config_path) != 0:
                     _pause()
         elif choice == "6":
-            _run("status")
+            _run_command(config_path, "status")
             _pause()
         elif choice == "7":
-            _run("stop", "--no-wait")
+            _run_command(config_path, "stop", "--no-wait")
         elif choice == "8":
             label = _choose_profile(data_dir)
             if label:
-                _run("sync", "--cart", label)
+                _run_command(config_path, "sync", "--cart", label)
             _pause()
         elif choice == "9":
             label = _choose_profile(data_dir)
             if label:
-                _run("rtc", "--cart", label)
+                _run_command(config_path, "rtc", "--cart", label)
                 answer = input("Set RTC from system time now? [y/N]: ").strip().lower()
                 if answer == "y":
-                    _run("rtc", "--cart", label, "--confirm")
+                    _run_command(config_path, "rtc", "--cart", label, "--confirm")
             _pause()
         elif choice == "10":
-            _advanced_menu(data_dir)
+            _advanced_menu(data_dir, config_path)
