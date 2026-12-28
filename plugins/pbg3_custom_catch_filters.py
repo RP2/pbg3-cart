@@ -450,24 +450,29 @@ def custom_catch_filters(pokemon):
     try:
         species = pokemon.species.name
         target_names = ENCOUNTER_TARGETS.get(species, (species,))
+        nature = pokemon.nature.name
+        ivs = pokemon.ivs
+        matches = []
         for target_name in target_names:
             builds = TARGETS.get(target_name)
             if builds is None:
                 continue
-            nature = pokemon.nature.name
-            ivs = pokemon.ivs
-            for natures, minimums in builds:
-                if nature in natures and all(
+            if any(
+                nature in natures
+                and all(
                     getattr(ivs, stat) >= minimum
                     for stat, minimum in minimums.items()
-                ):
-                    iv_total = ivs.sum()
-                    label = (
-                        species
-                        if species == target_name
-                        else f"{species} -> {target_name}"
-                    )
-                    return f"Competitive {label} ({nature}, IV sum {iv_total})"
+                )
+                for natures, minimums in builds
+            ):
+                matches.append(target_name)
+
+        if matches:
+            if len(matches) == 1 and matches[0] == species:
+                label = species
+            else:
+                label = f"{species} -> {' / '.join(matches)}"
+            return f"Competitive {label} ({nature}, IV sum {ivs.sum()})"
 
         iv_total = pokemon.ivs.sum()
         if iv_total == 6 * 31:

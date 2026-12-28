@@ -85,8 +85,20 @@ class CustomCatchFilterTests(unittest.TestCase):
         self.assertIn("Feebas -> Milotic", self.filter(feebas))
 
     def test_eevee_can_match_multiple_evolution_targets(self):
-        eevee = make_pokemon("Eevee", "Timid", FakeIvs())
-        self.assertIn("Eevee -> Jolteon", self.filter(eevee))
+        jolteon = make_pokemon("Eevee", "Timid", FakeIvs())
+        self.assertIn("Eevee -> Jolteon", self.filter(jolteon))
+
+        shared = make_pokemon("Eevee", "Bold", FakeIvs())
+        result = self.filter(shared)
+        self.assertIn("Vaporeon", result)
+        self.assertIn("Umbreon", result)
+
+        umbreon = make_pokemon(
+            "Eevee", "Careful", FakeIvs(special_attack=10)
+        )
+        result = self.filter(umbreon)
+        self.assertIn("Umbreon", result)
+        self.assertNotIn("Vaporeon", result)
 
     def test_keeps_rare_iv_fallbacks(self):
         perfect = make_pokemon("Pidgey", "Hardy", FakeIvs())
