@@ -70,6 +70,11 @@ class CustomCatchFilterTests(unittest.TestCase):
                 make_pokemon("Metagross", "Adamant", FakeIvs(attack=20, speed=31))
             )
         )
+        self.assertFalse(
+            self.filter(
+                make_pokemon("Metagross", "Adamant", FakeIvs(attack=29, speed=31))
+            )
+        )
 
     def test_matches_roamer_when_competitive_filter_enabled(self):
         with patch.dict(os.environ, {"PBG3_COMPETITIVE_FILTER": "1"}):
@@ -134,9 +139,9 @@ class CustomCatchFilterTests(unittest.TestCase):
         result = self.filter(shared)
         self.assertIn("Vaporeon", result)
         self.assertIn("Umbreon", result)
-        self.assertIn("SpA>=28", result)
-        self.assertIn("HP>=28", result)
-        self.assertIn("Def>=28", result)
+        self.assertIn("SpA>=30", result)
+        self.assertIn("HP>=30", result)
+        self.assertIn("Def>=30", result)
 
         umbreon = make_pokemon(
             "Eevee", "Careful", FakeIvs(special_attack=10)

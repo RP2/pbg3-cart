@@ -8,8 +8,8 @@ Set PBG3_COMPETITIVE_FILTER=0 (pbg3 catch-filter --off) for shiny-only hunts.
 
 import os
 
-KEY_IV = 28
-SUPPORT_IV = 20
+KEY_IV = 30
+SUPPORT_IV = 24
 
 
 def _build(natures, **ivs):
