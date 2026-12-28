@@ -17,6 +17,7 @@ from pathlib import Path
 from .cart import CartProfile, load_profile
 from .config import Config
 from .saves import BOT_SAVE_SIZE, CART_SAVE_SIZE
+from .tools import pokebot_environment
 
 
 class BotError(RuntimeError):
@@ -176,6 +177,7 @@ def launch_bot(
         process = subprocess.Popen(
             command,
             cwd=config.pokebot,
+            env=pokebot_environment(Path(config.pokebot)),
             stdin=subprocess.PIPE,
             stdout=log,
             stderr=subprocess.STDOUT,

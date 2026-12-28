@@ -11,6 +11,7 @@ from pbg3.cart import (
     load_profile,
     parse_flashgbx_info,
     refresh_profile_from_cart,
+    remove_cart,
 )
 from pbg3.save_identity import save_fingerprint
 from pbg3.saves import BOT_SAVE_SIZE, CART_SAVE_SIZE, sha256_bytes
@@ -292,6 +293,61 @@ class RefreshTests(unittest.TestCase):
 
             with self.assertRaises(CartError):
                 refresh_profile_from_cart(root / "data", "emerald", backend)
+
+
+class RemoveCartTests(unittest.TestCase):
+    def test_remove_cart_deletes_profile_bot_profile_and_matching_logs_only(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            data = root / "data"
+            bot = root / "pokebot"
+            backend = FakeBackend(make_rom(), make_save_with_rtc())
+            add_cart(data, bot / "roms", "ruby", backend)
+            add_cart(data, bot / "roms", "ruby-2", backend)
+
+            bot_profile = bot / "profiles" / "pbg3-ruby-2"
+            bot_profile.mkdir(parents=True)
+            logs = data / "logs"
+            logs.mkdir()
+            duplicate_log = logs / "pbg3-ruby-2-20261228T122525.log"
+            duplicate_log.write_text("duplicate")
+            original_log = logs / "pbg3-ruby-20261228T122525.log"
+            original_log.write_text("original")
+            unrelated_log = logs / "pbg3-ruby-2-not-a-log.log"
+            unrelated_log.write_text("keep")
+
+            removed = remove_cart(data, "ruby-2", bot)
+
+            self.assertFalse((data / "carts" / "ruby-2").exists())
+            self.assertFalse(bot_profile.exists())
+            self.assertFalse(duplicate_log.exists())
+            self.assertTrue((data / "carts" / "ruby").is_dir())
+            self.assertTrue(original_log.exists())
+            self.assertTrue(unrelated_log.exists())
+            self.assertTrue((bot / "roms").is_dir())
+            self.assertNotIn(bot / "roms", removed)
+
+    def test_remove_cart_keeps_prefixed_other_profile_logs(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            data = root / "data"
+            bot = root / "pokebot"
+            backend = FakeBackend(make_rom(), make_save_with_rtc())
+            add_cart(data, bot / "roms", "ruby", backend)
+            add_cart(data, bot / "roms", "ruby-2", backend)
+            logs = data / "logs"
+            logs.mkdir()
+            other_log = logs / "pbg3-ruby-2-20261228T122525.log"
+            other_log.write_text("other")
+
+            remove_cart(data, "ruby")
+
+            self.assertTrue(other_log.exists())
+
+    def test_remove_missing_cart_is_refused(self):
+        with tempfile.TemporaryDirectory() as directory:
+            with self.assertRaises(CartError):
+                remove_cart(Path(directory) / "data", "missing")
 
 
 if __name__ == "__main__":

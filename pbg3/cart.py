@@ -226,6 +226,33 @@ def list_profiles(data_dir: Path) -> list[CartProfile]:
     return profiles
 
 
+def remove_cart(
+    data_dir: Path,
+    label: str,
+    pokebot_dir: Path | None = None,
+) -> list[Path]:
+    directory = profile_dir(data_dir, label)
+    if not directory.is_dir():
+        raise CartError(f"cart profile not found: {label}")
+    removed = [directory]
+    shutil.rmtree(directory)
+
+    if pokebot_dir is not None:
+        bot_profile = Path(pokebot_dir) / "profiles" / f"pbg3-{label}"
+        if bot_profile.is_dir():
+            shutil.rmtree(bot_profile)
+            removed.append(bot_profile)
+
+    logs_dir = Path(data_dir) / "logs"
+    if logs_dir.is_dir():
+        pattern = re.compile(rf"^pbg3-{re.escape(label)}-\d{{8}}T\d{{6}}\.log$")
+        for log in sorted(logs_dir.iterdir()):
+            if log.is_file() and pattern.fullmatch(log.name):
+                log.unlink()
+                removed.append(log)
+    return removed
+
+
 def find_cached_rom(roms_dir: Path, game_code: str, revision: int) -> tuple[Path, RomHeader] | None:
     if not roms_dir.is_dir():
         return None

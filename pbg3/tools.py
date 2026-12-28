@@ -22,7 +22,34 @@ def _first_line(text: str) -> str:
     return ""
 
 
-def _run(command: list[str], cwd: Path | None = None, timeout: int = 20):
+def _last_line(text: str) -> str:
+    for line in reversed(text.splitlines()):
+        line = line.strip()
+        if line:
+            return line
+    return ""
+
+
+def pokebot_environment(path: Path) -> dict[str, str]:
+    """Return a pokebot subprocess environment with its local libmgba path first."""
+    environment = os.environ.copy()
+    library_dir = Path(path) / "mgba"
+    if not library_dir.is_dir():
+        return environment
+    existing = environment.get("LD_LIBRARY_PATH")
+    entries = [str(library_dir)]
+    if existing:
+        entries.append(existing)
+    environment["LD_LIBRARY_PATH"] = os.pathsep.join(entries)
+    return environment
+
+
+def _run(
+    command: list[str],
+    cwd: Path | None = None,
+    timeout: int = 20,
+    env: dict[str, str] | None = None,
+):
     try:
         return (
             subprocess.run(
@@ -32,6 +59,7 @@ def _run(command: list[str], cwd: Path | None = None, timeout: int = 20):
                 text=True,
                 timeout=timeout,
                 check=False,
+                env=env,
             ),
             "",
         )
@@ -65,12 +93,17 @@ def probe_pokebot(path: Path) -> ProbeResult:
     if not python.is_file():
         return ProbeResult(False, f"missing {python}; create the bot with uv")
 
-    result, error = _run([str(python), "pokebot.py", "--help"], cwd=path, timeout=30)
+    result, error = _run(
+        [str(python), "pokebot.py", "--help"],
+        cwd=path,
+        timeout=30,
+        env=pokebot_environment(path),
+    )
     if result is None:
         return ProbeResult(False, error)
     output = f"{result.stdout}\n{result.stderr}"
     if result.returncode != 0:
-        return ProbeResult(False, f"exit {result.returncode}: {_first_line(output)}")
+        return ProbeResult(False, f"exit {result.returncode}: {_last_line(output)}")
     for line in output.splitlines():
         if "Pokebot" in line or "PokéBot" in line or "Pokebot Gen3" in line:
             return ProbeResult(True, line.strip())

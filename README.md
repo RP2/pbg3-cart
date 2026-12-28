@@ -32,7 +32,7 @@ python pbg3.py
 - doctor, carts, add/refresh
 - run, status, stop
 - sync, RTC status/set
-- write test
+- advanced: write test, remove cartridge profile
 
 The same commands are available non-interactively:
 

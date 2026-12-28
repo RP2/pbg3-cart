@@ -32,6 +32,7 @@ from .cart import (
     list_profiles,
     load_profile,
     refresh_profile_from_cart,
+    remove_cart,
     set_write_policy,
 )
 from .checkpoint import (
@@ -83,6 +84,17 @@ def build_parser() -> argparse.ArgumentParser:
     )
 
     subparsers.add_parser("carts", help="list cartridge profiles")
+
+    remove = subparsers.add_parser(
+        "remove",
+        help="remove a local cartridge profile, backups, bot profile, and logs",
+    )
+    remove.add_argument("--cart", required=True, help="cartridge profile label")
+    remove.add_argument(
+        "--confirm",
+        action="store_true",
+        help="confirm local profile removal; the cartridge is not touched",
+    )
 
     protect = subparsers.add_parser("protect", help="mark a cartridge profile read-only")
     protect.add_argument("--cart", required=True, help="cartridge profile label")
@@ -301,6 +313,30 @@ def cmd_carts(args: argparse.Namespace) -> int:
             f"{profile.label:<16} {profile.game_code}  {game}  "
             f"rom={profile.rom_sha1[:12]} ({profile.rom_source})  [{policy}]{ident}"
         )
+    return 0
+
+
+def cmd_remove(args: argparse.Namespace) -> int:
+    if not args.confirm:
+        print(
+            "error: --confirm is required; this removes local profiles, backups, logs, and bot profile; "
+            "the cartridge is not touched",
+            file=sys.stderr,
+        )
+        return 2
+    config = load_config(args.config)
+    state = read_state(config.data_dir)
+    if state is not None and state.label == args.cart and is_pid_alive(state.wrapper_pid):
+        print(
+            f"error: cannot remove {args.cart}: an active session is using it; run pbg3 stop first",
+            file=sys.stderr,
+        )
+        return 1
+    removed = remove_cart(config.data_dir, args.cart, config.pokebot)
+    print(f"removed: {args.cart}")
+    for path in removed:
+        print(f"  {path}")
+    print("cartridge untouched")
     return 0
 
 
@@ -847,6 +883,8 @@ def main(argv: list[str] | None = None) -> int:
             return cmd_add(args)
         if args.command == "carts":
             return cmd_carts(args)
+        if args.command == "remove":
+            return cmd_remove(args)
         if args.command == "protect":
             return cmd_protect(args)
         if args.command == "allow-writes":
