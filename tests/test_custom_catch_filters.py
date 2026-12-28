@@ -84,6 +84,17 @@ class CustomCatchFilterTests(unittest.TestCase):
         feebas = make_pokemon("Feebas", "Bold", FakeIvs())
         self.assertIn("Feebas -> Milotic", self.filter(feebas))
 
+    def test_middle_evolutions_are_not_hunted(self):
+        ivs = FakeIvs(
+            hp=30,
+            attack=30,
+            defence=30,
+            speed=31,
+            special_attack=31,
+            special_defence=30,
+        )
+        self.assertFalse(self.filter(make_pokemon("Charmeleon", "Timid", ivs)))
+
     def test_eevee_can_match_multiple_evolution_targets(self):
         jolteon = make_pokemon("Eevee", "Timid", FakeIvs())
         self.assertIn("Eevee -> Jolteon", self.filter(jolteon))
