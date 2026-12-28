@@ -8,6 +8,9 @@ Shiny encounters are handled by pokebot separately and are not filtered here.
 KEY_IV = 28
 SUPPORT_IV = 20
 
+# Only stop/catch these on shiny encounters. Non-shiny matches are ignored.
+SHINY_ONLY = {"Latios", "Latias"}
+
 
 def _build(natures, **ivs):
     return frozenset(natures), ivs
@@ -425,6 +428,8 @@ def custom_catch_filters(pokemon):
     """Return a target message when the encounter meets a competitive build."""
     try:
         species = pokemon.species.name
+        if species in SHINY_ONLY:
+            return False
         target_names = ENCOUNTER_TARGETS.get(species, (species,))
         nature = pokemon.nature.name
         ivs = pokemon.ivs

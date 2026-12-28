@@ -69,10 +69,11 @@ class CustomCatchFilterTests(unittest.TestCase):
             )
         )
 
-    def test_matches_one_time_roamer_target(self):
+    def test_shiny_only_roamers_ignore_non_shiny_matches(self):
         pokemon = make_pokemon("Latios", "Timid", FakeIvs())
-        result = self.filter(pokemon)
-        self.assertIn("Competitive Latios", result)
+        self.assertFalse(self.filter(pokemon))
+        perfect = make_pokemon("Latias", "Timid", FakeIvs())
+        self.assertFalse(self.filter(perfect))
 
     def test_matches_base_form_for_starters_gifts_and_eggs(self):
         charmander = make_pokemon("Charmander", "Timid", FakeIvs())
