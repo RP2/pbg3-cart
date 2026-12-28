@@ -16,35 +16,13 @@ def _build(natures, **ivs):
 # Species: list of (accepted natures, minimum IVs).
 # One entry can have several builds, for example physical and special sets.
 TARGETS = {
-    # Hoenn legends and roamers
+    # Battle Frontier-legal legends and roamers
     "Latios": [
         _build(("Timid", "Modest"), special_attack=KEY_IV, speed=KEY_IV, hp=SUPPORT_IV),
     ],
     "Latias": [
         _build(("Timid", "Modest"), special_attack=KEY_IV, speed=KEY_IV, hp=SUPPORT_IV),
         _build(("Bold", "Calm"), hp=KEY_IV, defence=KEY_IV, special_defence=SUPPORT_IV),
-    ],
-    "Kyogre": [
-        _build(("Timid", "Modest"), special_attack=KEY_IV, speed=KEY_IV, hp=SUPPORT_IV),
-    ],
-    "Groudon": [
-        _build(
-            ("Adamant", "Impish"),
-            attack=KEY_IV,
-            hp=KEY_IV,
-            defence=SUPPORT_IV,
-            special_defence=SUPPORT_IV,
-        ),
-    ],
-    "Rayquaza": [
-        _build(("Adamant", "Jolly"), attack=KEY_IV, speed=KEY_IV, hp=SUPPORT_IV),
-        _build(
-            ("Naive", "Hasty"),
-            attack=KEY_IV,
-            special_attack=KEY_IV,
-            speed=KEY_IV,
-            hp=SUPPORT_IV,
-        ),
     ],
     "Regice": [
         _build(("Bold", "Calm"), hp=KEY_IV, defence=KEY_IV, special_defence=KEY_IV),
@@ -243,22 +221,6 @@ TARGETS = {
     ],
     "Moltres": [
         _build(("Timid", "Modest"), special_attack=KEY_IV, speed=KEY_IV, hp=SUPPORT_IV),
-    ],
-    "Mewtwo": [
-        _build(("Timid", "Modest"), special_attack=KEY_IV, speed=KEY_IV, hp=SUPPORT_IV),
-    ],
-    "Celebi": [
-        _build(
-            ("Timid", "Bold", "Calm"),
-            special_attack=KEY_IV,
-            hp=KEY_IV,
-            defence=SUPPORT_IV,
-            special_defence=SUPPORT_IV,
-        ),
-    ],
-    "Jirachi": [
-        _build(("Timid", "Modest"), special_attack=KEY_IV, speed=KEY_IV, hp=SUPPORT_IV),
-        _build(("Adamant", "Jolly"), attack=KEY_IV, speed=KEY_IV, hp=SUPPORT_IV),
     ],
     "Magneton": [
         _build(

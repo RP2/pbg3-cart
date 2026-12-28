@@ -95,6 +95,26 @@ class CustomCatchFilterTests(unittest.TestCase):
         )
         self.assertFalse(self.filter(make_pokemon("Charmeleon", "Timid", ivs)))
 
+    def test_battle_frontier_banned_pokemon_are_not_targets(self):
+        ivs = FakeIvs(
+            hp=30,
+            attack=30,
+            defence=30,
+            speed=31,
+            special_attack=31,
+            special_defence=30,
+        )
+        banned = {
+            "Mewtwo": "Timid",
+            "Celebi": "Timid",
+            "Jirachi": "Timid",
+            "Kyogre": "Timid",
+            "Groudon": "Adamant",
+            "Rayquaza": "Adamant",
+        }
+        for species, nature in banned.items():
+            self.assertFalse(self.filter(make_pokemon(species, nature, ivs)))
+
     def test_eevee_can_match_multiple_evolution_targets(self):
         jolteon = make_pokemon("Eevee", "Timid", FakeIvs())
         self.assertIn("Eevee -> Jolteon", self.filter(jolteon))
