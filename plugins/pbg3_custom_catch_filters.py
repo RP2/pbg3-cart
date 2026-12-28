@@ -28,7 +28,9 @@ def _build(
     }
 
 
-# Species: list of (accepted natures, minimum IVs).
+# Species targets audited against Smogon ADV OU/UU analyses and Battle Frontier
+# viability lists. Ability and Hidden Power requirements only enforce standard
+# competitive choices; builds with multiple viable options allow alternatives.
 # One entry can have several builds, for example physical and special sets.
 TARGETS = {
     # Battle Frontier-legal legends and roamers
@@ -142,7 +144,7 @@ TARGETS = {
     "Gyarados": [
         _build(
             ("Adamant", "Jolly"),
-            hidden_power=("Flying",),
+            hidden_power=("Flying", "Ghost", "Rock"),
             attack=KEY_IV,
             speed=KEY_IV,
             hp=SUPPORT_IV,
@@ -158,7 +160,13 @@ TARGETS = {
         ),
     ],
     "Heracross": [
-        _build(("Adamant", "Jolly"), attack=KEY_IV, speed=KEY_IV, hp=SUPPORT_IV),
+        _build(
+            ("Adamant", "Jolly"),
+            abilities=("Guts", "Swarm"),
+            attack=KEY_IV,
+            speed=KEY_IV,
+            hp=SUPPORT_IV,
+        ),
     ],
     "Flygon": [
         _build(("Adamant", "Jolly"), attack=KEY_IV, speed=KEY_IV, hp=SUPPORT_IV),
@@ -169,6 +177,7 @@ TARGETS = {
     "Ludicolo": [
         _build(
             ("Modest", "Calm"),
+            abilities=("Swift Swim", "Rain Dish"),
             special_attack=KEY_IV,
             hp=SUPPORT_IV,
             special_defence=SUPPORT_IV,
@@ -176,9 +185,17 @@ TARGETS = {
     ],
     "Hariyama": [
         _build(
-            ("Adamant", "Careful"),
+            ("Adamant",),
+            abilities=("Guts",),
             attack=KEY_IV,
+            hp=SUPPORT_IV,
+            defence=SUPPORT_IV,
+        ),
+        _build(
+            ("Impish",),
+            abilities=("Thick Fat",),
             hp=KEY_IV,
+            defence=KEY_IV,
             special_defence=SUPPORT_IV,
         ),
     ],
@@ -224,7 +241,7 @@ TARGETS = {
     "Skarmory": [
         _build(
             ("Impish", "Careful"),
-            abilities=("Sturdy",),
+            abilities=("Keen Eye", "Sturdy"),
             hp=KEY_IV,
             defence=KEY_IV,
             special_defence=SUPPORT_IV,
@@ -233,6 +250,7 @@ TARGETS = {
     "Snorlax": [
         _build(
             ("Adamant", "Careful"),
+            abilities=("Thick Fat", "Immunity"),
             attack=KEY_IV,
             hp=KEY_IV,
             special_defence=SUPPORT_IV,
@@ -258,6 +276,13 @@ TARGETS = {
             special_attack=KEY_IV,
             speed=KEY_IV,
             hp=SUPPORT_IV,
+        ),
+        _build(
+            ("Calm",),
+            hp=KEY_IV,
+            defence=SUPPORT_IV,
+            special_defence=KEY_IV,
+            speed=SUPPORT_IV,
         ),
     ],
     "Suicune": [
@@ -364,9 +389,9 @@ TARGETS = {
     ],
     "Houndoom": [
         _build(
-            ("Timid", "Modest"),
+            ("Timid", "Modest", "Hasty"),
             abilities=("Flash Fire",),
-            hidden_power=("Grass",),
+            hidden_power=("Grass", "Fighting"),
             special_attack=KEY_IV,
             speed=KEY_IV,
             hp=SUPPORT_IV,
@@ -415,6 +440,7 @@ TARGETS = {
     "Steelix": [
         _build(
             ("Impish", "Relaxed"),
+            abilities=("Rock Head", "Sturdy"),
             attack=KEY_IV,
             hp=KEY_IV,
             defence=SUPPORT_IV,

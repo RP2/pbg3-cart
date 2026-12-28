@@ -197,6 +197,44 @@ class CustomCatchFilterTests(unittest.TestCase):
         )
         self.assertFalse(self.filter(weak))
 
+    def test_calm_rest_zapdos_does_not_require_hidden_power(self):
+        ivs = FakeIvs(
+            hp=31,
+            attack=30,
+            defence=30,
+            speed=30,
+            special_attack=30,
+            special_defence=31,
+        )
+        pokemon = make_pokemon("Zapdos", "Calm", ivs)
+        result = self.filter(pokemon)
+        self.assertIn("Competitive Zapdos", result)
+        self.assertIn("Calm", result)
+
+    def test_audited_ability_and_hidden_power_variants(self):
+        ivs = FakeIvs(
+            hp=31,
+            attack=30,
+            defence=31,
+            speed=31,
+            special_attack=31,
+            special_defence=30,
+        )
+        skarmory = make_pokemon("Skarmory", "Impish", ivs, ability="Keen Eye")
+        self.assertIn("Competitive Skarmory", self.filter(skarmory))
+
+        houndoom = make_pokemon(
+            "Houndoom",
+            "Hasty",
+            ivs,
+            ability="Flash Fire",
+            hidden_power="Fighting",
+            hidden_power_damage=70,
+        )
+        result = self.filter(houndoom)
+        self.assertIn("Competitive Houndoom", result)
+        self.assertIn("HP Fighting/Grass 70+", result)
+
 
 if __name__ == "__main__":
     unittest.main()
