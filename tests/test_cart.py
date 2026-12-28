@@ -297,23 +297,23 @@ class RefreshTests(unittest.TestCase):
 
 
 class CompetitiveFilterSettingTests(unittest.TestCase):
-    def test_competitive_filter_defaults_on_and_can_toggle_off(self):
+    def test_competitive_filter_defaults_off_and_can_toggle_on(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             data = root / "data"
             backend = FakeBackend(make_rom(), make_save_with_rtc())
             profile = add_cart(data, root / "roms", "emerald", backend)
-            self.assertTrue(profile.competitive_filter)
+            self.assertFalse(profile.competitive_filter)
 
-            updated = set_competitive_filter(data, "emerald", False)
+            updated = set_competitive_filter(data, "emerald", True)
 
-            self.assertFalse(updated.competitive_filter)
-            self.assertFalse(load_profile(data, "emerald").competitive_filter)
+            self.assertTrue(updated.competitive_filter)
+            self.assertTrue(load_profile(data, "emerald").competitive_filter)
             raw = profile.to_dict()
             raw.pop("competitive_filter")
             from pbg3.cart import CartProfile
 
-            self.assertTrue(CartProfile.from_dict(raw).competitive_filter)
+            self.assertFalse(CartProfile.from_dict(raw).competitive_filter)
 
 
 class RemoveCartTests(unittest.TestCase):

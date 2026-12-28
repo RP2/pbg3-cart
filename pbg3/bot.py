@@ -166,7 +166,7 @@ def launch_bot(
     mode: str = "Manual",
     speed: int = 0,
     video: bool = True,
-    competitive_filter: bool = True,
+    competitive_filter: bool = False,
 ) -> BotRun:
     if config.pokebot is None:
         raise BotError("pokebot is not configured")

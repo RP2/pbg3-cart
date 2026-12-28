@@ -151,6 +151,10 @@ class LaunchEnvironmentTests(unittest.TestCase):
                 popen.return_value.stdin = None
                 launch_bot(config, bot_profile, competitive_filter=True)
             self.assertEqual(popen.call_args.kwargs["env"]["PBG3_COMPETITIVE_FILTER"], "1")
+            with patch("pbg3.bot.subprocess.Popen") as popen:
+                popen.return_value.stdin = None
+                launch_bot(config, bot_profile)
+            self.assertEqual(popen.call_args.kwargs["env"]["PBG3_COMPETITIVE_FILTER"], "0")
 
 
 class LaunchSettingsTests(unittest.TestCase):
