@@ -9,8 +9,11 @@ from pbg3.cart import set_write_policy
 from pbg3.saves import BOT_SAVE_SIZE, sha256_bytes
 from pbg3.sync import (
     SyncError,
+    clear_pending_sync,
     latest_snapshot,
+    load_pending_sync,
     prune_rolling,
+    record_pending_sync,
     stable_snapshot,
     sync_snapshot,
 )
@@ -78,6 +81,33 @@ class SyncPolicyTests(unittest.TestCase):
             os.utime(new, (future, future))
             self.assertEqual(latest_snapshot(saves), new)
             self.assertIsNone(latest_snapshot(saves / "missing"))
+
+    def test_pending_sync_marker_round_trip_and_clear(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            data_dir = root / "data"
+            snapshot = root / "snapshot.sav"
+            snapshot.write_bytes(b"save")
+            (data_dir / "carts" / "emerald").mkdir(parents=True)
+
+            path = record_pending_sync(data_dir, "emerald", snapshot)
+            self.assertTrue(path.is_file())
+            self.assertEqual(load_pending_sync(data_dir, "emerald"), snapshot.resolve())
+
+            clear_pending_sync(data_dir, "emerald")
+            self.assertIsNone(load_pending_sync(data_dir, "emerald"))
+
+    def test_pending_sync_missing_snapshot_is_ignored(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            data_dir = root / "data"
+            snapshot = root / "snapshot.sav"
+            snapshot.write_bytes(b"save")
+            (data_dir / "carts" / "emerald").mkdir(parents=True)
+            record_pending_sync(data_dir, "emerald", snapshot)
+            snapshot.unlink()
+
+            self.assertIsNone(load_pending_sync(data_dir, "emerald"))
 
     def test_latest_snapshot_can_exclude_existing_files(self):
         with tempfile.TemporaryDirectory() as directory:

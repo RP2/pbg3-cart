@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+import os
 import tempfile
 import time
 from dataclasses import dataclass, replace
@@ -108,6 +110,43 @@ def latest_snapshot(saves_dir: Path, exclude: set[str] | None = None) -> Path | 
         if path.is_file() and (exclude is None or path.name not in exclude)
     ]
     return max(files, key=lambda path: (path.stat().st_mtime_ns, path.name), default=None)
+
+
+def _pending_sync_path(data_dir: Path, label: str) -> Path:
+    return profile_dir(data_dir, label) / "pending-sync.json"
+
+
+def record_pending_sync(data_dir: Path, label: str, snapshot: Path) -> Path:
+    path = _pending_sync_path(data_dir, label)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    payload = {
+        "snapshot": str(Path(snapshot).resolve()),
+        "recorded_at": datetime.now().isoformat(timespec="seconds"),
+    }
+    temporary = path.with_name(path.name + ".tmp")
+    temporary.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+    os.replace(temporary, path)
+    return path
+
+
+def load_pending_sync(data_dir: Path, label: str) -> Path | None:
+    path = _pending_sync_path(data_dir, label)
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return None
+    raw = payload.get("snapshot") if isinstance(payload, dict) else None
+    if not isinstance(raw, str) or not raw:
+        return None
+    snapshot = Path(raw)
+    if not snapshot.is_file():
+        path.unlink(missing_ok=True)
+        return None
+    return snapshot
+
+
+def clear_pending_sync(data_dir: Path, label: str) -> None:
+    _pending_sync_path(data_dir, label).unlink(missing_ok=True)
 
 
 def _snapshot_core(data: bytes, path: Path) -> tuple[bytes, str]:

@@ -134,6 +134,7 @@ Deliverables:
 
 - In-game saves stay local during the session; no per-save cartridge writes.
 - One final sync of the latest completed snapshot created during this session on clean close/stop; pre-existing snapshots are never selected automatically.
+- Failed final/checkpoint syncs persist a pending-sync marker; the next run retries it before preparing the profile, and manual sync prefers it.
 - Manual `pbg3 sync` for the latest snapshot.
 - Debounce on size and repeatable hash.
 - Pre-write backup, write first 128 KiB, readback verify.

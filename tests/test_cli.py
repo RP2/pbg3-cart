@@ -11,6 +11,7 @@ from pbg3.bot import BotProfile, BotRun
 from pbg3.cli import main
 from pbg3.config import Config
 from pbg3.doctor import exit_code, run_checks
+from pbg3.sync import SyncError, load_pending_sync, record_pending_sync
 from pbg3.tools import udev_rule
 
 
@@ -170,16 +171,29 @@ class CliTests(unittest.TestCase):
 
 
 class RunFinalSyncTests(unittest.TestCase):
-    def _run(self, root: Path, create_new_snapshot: bool = False):
+    def _run(
+        self,
+        root: Path,
+        create_new_snapshot: bool = False,
+        *,
+        pending_snapshot: bool = False,
+        sync_side_effect=None,
+    ):
         saves = root / "saves"
         saves.mkdir()
         (saves / "old.sav").write_bytes(b"old")
+        data_dir = root / "data"
         config = Config(
             flashgbx=Path("/bin/true"),
             pokebot=root / "pokebot",
             config_path=root / "config.toml",
-            data_dir=root / "data",
+            data_dir=data_dir,
         )
+        pending = None
+        if pending_snapshot:
+            pending = saves / "pending.sav"
+            pending.write_bytes(b"pending")
+            record_pending_sync(data_dir, "ruby", pending)
         bot_profile = BotProfile(
             name="pbg3-ruby",
             path=root,
@@ -212,24 +226,53 @@ class RunFinalSyncTests(unittest.TestCase):
         ), patch("pbg3.cli.LiveStats"), patch("pbg3.cli.signal.signal"), patch(
             "pbg3.cli.sync_snapshot"
         ) as sync, redirect_stdout(output):
+            sync.return_value = SimpleNamespace(wrote=True, core_sha256="a" * 64)
+            if sync_side_effect is not None:
+                sync.side_effect = sync_side_effect
             result = main(
                 ["--config", str(config.config_path), "run", "--cart", "ruby", "--mode", "Manual"]
             )
-        return result, sync, output.getvalue(), saves
+        return result, sync, output.getvalue(), saves, pending, data_dir
 
     def test_does_not_sync_preexisting_snapshot_from_earlier_session(self):
         with tempfile.TemporaryDirectory() as directory:
-            result, sync, output, _ = self._run(Path(directory))
+            result, sync, output, _, _, _ = self._run(Path(directory))
         self.assertEqual(result, 0)
         sync.assert_not_called()
         self.assertIn("no new in-game save", output)
 
     def test_syncs_new_snapshot_created_during_session(self):
         with tempfile.TemporaryDirectory() as directory:
-            result, sync, _, saves = self._run(Path(directory), create_new_snapshot=True)
+            result, sync, _, saves, _, _ = self._run(
+                Path(directory), create_new_snapshot=True
+            )
         self.assertEqual(result, 0)
         sync.assert_called_once()
         self.assertEqual(sync.call_args.args[3], saves / "new.sav")
+
+    def test_run_recovers_pending_snapshot_before_start(self):
+        with tempfile.TemporaryDirectory() as directory:
+            result, sync, output, _, pending, data_dir = self._run(
+                Path(directory), pending_snapshot=True
+            )
+        self.assertEqual(result, 0)
+        sync.assert_called_once()
+        self.assertEqual(sync.call_args.args[3], pending)
+        self.assertIn("[pending sync] synced pending.sav", output)
+        self.assertIsNone(load_pending_sync(data_dir, "ruby"))
+
+    def test_failed_final_sync_remembers_pending_snapshot(self):
+        with tempfile.TemporaryDirectory() as directory:
+            result, sync, output, saves, _, data_dir = self._run(
+                Path(directory),
+                create_new_snapshot=True,
+                sync_side_effect=SyncError("cartridge disconnected"),
+            )
+            pending = load_pending_sync(data_dir, "ruby")
+        self.assertEqual(result, 0)
+        sync.assert_called_once()
+        self.assertEqual(pending, saves / "new.sav")
+        self.assertIn("unsynced snapshot remembered", output)
 
 
 class DoctorTests(unittest.TestCase):

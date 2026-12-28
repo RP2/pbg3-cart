@@ -55,7 +55,15 @@ from .session import (
     write_state,
 )
 from .stats import LiveStats, fetch_json, format_shiny, format_stats, shiny_warning
-from .sync import SyncError, latest_snapshot, snapshot_names, sync_snapshot
+from .sync import (
+    SyncError,
+    clear_pending_sync,
+    latest_snapshot,
+    load_pending_sync,
+    record_pending_sync,
+    snapshot_names,
+    sync_snapshot,
+)
 from .write_test import WriteTestError, write_test
 
 
@@ -328,10 +336,13 @@ def cmd_carts(args: argparse.Namespace) -> int:
         policy = "writable" if profile.writable else "read-only"
         ident = f" id={profile.fingerprint[:10]}" if profile.fingerprint else ""
         filter_state = "comp-filter" if profile.competitive_filter else "shiny-only"
+        status_parts = [policy, filter_state]
+        if load_pending_sync(config.data_dir, profile.label) is not None:
+            status_parts.append("pending-sync")
         print(
             f"{profile.label:<16} {profile.game_code}  {game}  "
             f"rom={profile.rom_sha1[:12]} ({profile.rom_source})  "
-            f"[{policy}, {filter_state}]{ident}"
+            f"[{', '.join(status_parts)}]{ident}"
         )
     return 0
 
@@ -401,6 +412,7 @@ def cmd_restore(args: argparse.Namespace) -> int:
             stable_seconds=0,
             status=lambda message: print(f"  {message}...", flush=True),
         )
+    clear_pending_sync(config.data_dir, args.cart)
     print(f"source: {args.source}")
     print(f"core sha256: {result.core_sha256}")
     if not result.wrote:
@@ -563,6 +575,32 @@ def cmd_run(args: argparse.Namespace) -> int:
     live_stats: LiveStats | None = None
     stop_requested = False
     try:
+        pending = None if args.smoke else load_pending_sync(config.data_dir, args.cart)
+        if pending is not None:
+            print(f"[pending sync] found unsynced snapshot: {pending}")
+            try:
+                with CartLock(config.data_dir):
+                    result = sync_snapshot(
+                        config.data_dir,
+                        args.cart,
+                        backend,
+                        pending,
+                        status=lambda message: print(
+                            f"  [pending sync] {message}...", flush=True
+                        ),
+                    )
+            except (SyncError, SessionError, FlashGBXError) as error:
+                raise BotError(
+                    f"could not sync pending snapshot {pending}: {error}. "
+                    "Reconnect the cartridge and retry, or resolve the snapshot before starting a new session."
+                ) from error
+            clear_pending_sync(config.data_dir, args.cart)
+            if result.wrote:
+                print(
+                    f"[pending sync] synced {pending.name} -> {result.core_sha256[:12]}"
+                )
+            else:
+                print("[pending sync] snapshot already synced")
         with CartLock(config.data_dir):
             profile = refresh_profile_from_cart(
                 config.data_dir,
@@ -657,8 +695,20 @@ def cmd_run(args: argparse.Namespace) -> int:
                         print(f"[final sync] synced {latest.name} -> {result.core_sha256[:12]}")
                     else:
                         print("[final sync] latest save already synced")
-                except (SyncError, SessionError) as error:
-                    print(f"[final sync] failed: {error}")
+                except (SyncError, SessionError, FlashGBXError) as error:
+                    try:
+                        record_pending_sync(config.data_dir, args.cart, latest)
+                        print(
+                            f"[final sync] failed: {error}; "
+                            f"unsynced snapshot remembered: {latest}"
+                        )
+                    except OSError as marker_error:
+                        print(
+                            f"[final sync] failed: {error}; "
+                            f"could not record pending snapshot: {marker_error}"
+                        )
+                else:
+                    clear_pending_sync(config.data_dir, args.cart)
             else:
                 print("[final sync] no new in-game save this session; cartridge unchanged")
 
@@ -723,7 +773,7 @@ def cmd_sync(args: argparse.Namespace) -> int:
         print("error: profile is read-only; refusing save sync", file=sys.stderr)
         return 1
     saves_dir = config.pokebot / "profiles" / f"pbg3-{args.cart}" / "saves"
-    snapshot = latest_snapshot(saves_dir)
+    snapshot = load_pending_sync(config.data_dir, args.cart) or latest_snapshot(saves_dir)
     if snapshot is None:
         print(f"error: no save snapshots found in {saves_dir}", file=sys.stderr)
         return 1
@@ -736,6 +786,7 @@ def cmd_sync(args: argparse.Namespace) -> int:
             snapshot,
             status=lambda message: print(f"  {message}...", flush=True),
         )
+    clear_pending_sync(config.data_dir, args.cart)
     print(f"snapshot: {result.snapshot}")
     print(f"core sha256: {result.core_sha256}")
     if not result.wrote:
@@ -856,6 +907,7 @@ def cmd_stop(args: argparse.Namespace) -> int:
                 if saves_dir.is_dir()
                 else set()
             )
+            snapshot: Path | None = None
             try:
                 request_checkpoint(state.http_port)
                 snapshot = wait_for_checkpoint_snapshot(
@@ -873,12 +925,18 @@ def cmd_stop(args: argparse.Namespace) -> int:
                         stable_seconds=0,
                         status=lambda message: print(f"  [sync] {message}...", flush=True),
                     )
+                clear_pending_sync(config.data_dir, state.label)
                 if result.wrote:
                     print(f"checkpoint synced: {snapshot}")
                     print(f"pre-write backup: {result.pre_write_backup}")
                 else:
                     print("checkpoint save already synced")
-            except (CheckpointError, SyncError) as error:
+            except (CheckpointError, SyncError, SessionError, FlashGBXError) as error:
+                if snapshot is not None:
+                    try:
+                        record_pending_sync(config.data_dir, state.label, snapshot)
+                    except OSError:
+                        pass
                 print(f"checkpoint failed: {error}")
                 print("stopping without a checkpoint write")
 
