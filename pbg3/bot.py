@@ -16,7 +16,7 @@ from pathlib import Path
 
 from .cart import CartProfile, load_profile
 from .config import Config
-from .saves import BOT_SAVE_SIZE, CART_SAVE_SIZE
+from .saves import BOT_SAVE_SIZE, CART_SAVE_SIZE, bot_save_from_cart
 from .tools import pokebot_environment
 
 
@@ -107,9 +107,14 @@ def prepare_bot_profile(config: Config, profile: CartProfile) -> BotProfile:
     cart_save = Path(config.data_dir) / "carts" / profile.label / "cart-save.sav"
     if not cart_save.is_file():
         raise BotError(f"cart save not found: {cart_save}")
-    save_size = cart_save.stat().st_size
+    cart_save_data = cart_save.read_bytes()
+    save_size = len(cart_save_data)
     if save_size not in (CART_SAVE_SIZE, BOT_SAVE_SIZE):
         raise BotError(f"cart save has unexpected size {save_size}")
+    if save_size == CART_SAVE_SIZE:
+        bot_save_data = bot_save_from_cart(cart_save_data)
+    else:
+        bot_save_data = cart_save_data
 
     metadata = (
         "version: 1\n"
@@ -124,7 +129,7 @@ def prepare_bot_profile(config: Config, profile: CartProfile) -> BotProfile:
     archive_dir = profile_path / "archived"
     _archive(profile_path / "current_state.ss1", archive_dir, "current_state.ss1")
     _archive(profile_path / "current_save.sav", archive_dir, "current_save.sav")
-    shutil.copyfile(cart_save, profile_path / "current_save.sav")
+    (profile_path / "current_save.sav").write_bytes(bot_save_data)
 
     port = free_port()
     http = (

@@ -19,6 +19,7 @@ from pbg3.bot import (
 )
 from pbg3.cart import load_profile
 from pbg3.config import Config
+from pbg3.saves import BOT_SAVE_SIZE, CART_SAVE_SIZE
 from tests.test_cart import make_save_with_rtc
 from tests.test_rom import make_rom
 from tests.test_write_test import make_profile
@@ -73,6 +74,19 @@ class ProfilePreparationTests(unittest.TestCase):
             self.assertEqual(
                 (profile.path / "customcatchfilters.py").read_bytes(), source.read_bytes()
             )
+
+    def test_prepare_appends_empty_trailer_for_non_rtc_cart(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            config, _, data_dir = make_config(root)
+            core = make_save_with_rtc()[:CART_SAVE_SIZE]
+            (data_dir / "carts" / "emerald" / "cart-save.sav").write_bytes(core)
+
+            profile = prepare_bot_profile(config, load_profile(config.data_dir, "emerald"))
+
+            current = (profile.path / "current_save.sav").read_bytes()
+            self.assertEqual(len(current), BOT_SAVE_SIZE)
+            self.assertEqual(current, core + b"\x00" * (BOT_SAVE_SIZE - CART_SAVE_SIZE))
 
     def test_custom_catch_filters_are_updated_on_existing_profile(self):
         with tempfile.TemporaryDirectory() as directory:
