@@ -33,6 +33,7 @@ from .cart import (
     load_profile,
     refresh_profile_from_cart,
     remove_cart,
+    set_competitive_filter,
     set_write_policy,
 )
 from .checkpoint import (
@@ -98,6 +99,23 @@ def build_parser() -> argparse.ArgumentParser:
 
     protect = subparsers.add_parser("protect", help="mark a cartridge profile read-only")
     protect.add_argument("--cart", required=True, help="cartridge profile label")
+
+    catch_filter = subparsers.add_parser(
+        "catch-filter",
+        help="enable or disable the bundled competitive catch filter for a profile",
+    )
+    catch_filter.add_argument("--cart", required=True, help="cartridge profile label")
+    catch_filter_mode = catch_filter.add_mutually_exclusive_group(required=True)
+    catch_filter_mode.add_argument(
+        "--on",
+        action="store_true",
+        help="enable competitive catch filter matches",
+    )
+    catch_filter_mode.add_argument(
+        "--off",
+        action="store_true",
+        help="disable competitive catch filter matches (shiny-only)",
+    )
 
     allow_writes = subparsers.add_parser(
         "allow-writes",
@@ -309,9 +327,11 @@ def cmd_carts(args: argparse.Namespace) -> int:
         game = profile.game_name or profile.game_title
         policy = "writable" if profile.writable else "read-only"
         ident = f" id={profile.fingerprint[:10]}" if profile.fingerprint else ""
+        filter_state = "comp-filter" if profile.competitive_filter else "shiny-only"
         print(
             f"{profile.label:<16} {profile.game_code}  {game}  "
-            f"rom={profile.rom_sha1[:12]} ({profile.rom_source})  [{policy}]{ident}"
+            f"rom={profile.rom_sha1[:12]} ({profile.rom_source})  "
+            f"[{policy}, {filter_state}]{ident}"
         )
     return 0
 
@@ -415,6 +435,15 @@ def cmd_protect(args: argparse.Namespace) -> int:
     with SessionLock(config.data_dir, args.cart):
         profile = set_write_policy(config.data_dir, args.cart, False)
     print(f"{profile.label}: read-only")
+    return 0
+
+
+def cmd_catch_filter(args: argparse.Namespace) -> int:
+    config = load_config(args.config)
+    with SessionLock(config.data_dir, args.cart):
+        profile = set_competitive_filter(config.data_dir, args.cart, not args.off)
+    state = "on (competitive targets)" if profile.competitive_filter else "off (shiny-only)"
+    print(f"{profile.label}: competitive catch filter {state}")
     return 0
 
 
@@ -547,6 +576,10 @@ def cmd_run(args: argparse.Namespace) -> int:
         speed, video = launch_settings(args.mode, args.speed)
         print(f"bot profile: {bot_profile.name} ({bot_profile.path})")
         print(f"write policy: {'writable' if profile.writable else 'read-only'}")
+        print(
+            "catch filter: "
+            f"{'competitive targets' if profile.competitive_filter else 'shiny-only'}"
+        )
         print(f"HTTP: http://127.0.0.1:{bot_profile.http_port}/emulator")
         print(f"start: {args.mode} at {speed}x, video {'on' if video else 'off'}")
         bot_run = launch_bot(
@@ -555,6 +588,7 @@ def cmd_run(args: argparse.Namespace) -> int:
             mode=args.mode,
             speed=speed,
             video=video,
+            competitive_filter=profile.competitive_filter,
         )
         print(f"log: {bot_run.log_path}")
 
@@ -891,6 +925,8 @@ def main(argv: list[str] | None = None) -> int:
             return cmd_remove(args)
         if args.command == "protect":
             return cmd_protect(args)
+        if args.command == "catch-filter":
+            return cmd_catch_filter(args)
         if args.command == "allow-writes":
             return cmd_allow_writes(args)
         if args.command == "refresh":

@@ -202,7 +202,9 @@ class RunFinalSyncTests(unittest.TestCase):
             "pbg3.cli.FlashGBX"
         ), patch(
             "pbg3.cli.refresh_profile_from_cart",
-            return_value=SimpleNamespace(label="ruby", writable=True),
+            return_value=SimpleNamespace(
+                label="ruby", writable=True, competitive_filter=True
+            ),
         ), patch("pbg3.cli.prepare_bot_profile", return_value=bot_profile), patch(
             "pbg3.cli.launch_bot", side_effect=launch
         ), patch("pbg3.cli.wait_for_http", return_value=emulator), patch(

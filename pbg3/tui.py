@@ -7,7 +7,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from .cart import list_profiles
+from .cart import list_profiles, load_profile
 from .config import ConfigError, load_config
 from .session import is_pid_alive, read_state
 
@@ -157,6 +157,7 @@ def _advanced_menu(data_dir: Path, config_path: Path | None = None) -> None:
         print()
         print("  1) Write test")
         print("  2) Remove cartridge")
+        print("  3) Toggle competitive catch filter")
         print("  b) Back")
         try:
             choice = input("\nSelect: ").strip().lower()
@@ -181,6 +182,13 @@ def _advanced_menu(data_dir: Path, config_path: Path | None = None) -> None:
                     _run_command(config_path, "remove", "--cart", label, "--confirm")
                 else:
                     print("Canceled.")
+            _pause()
+        elif choice == "3":
+            label = _choose_profile(data_dir)
+            if label:
+                profile = load_profile(data_dir, label)
+                flag = "--off" if profile.competitive_filter else "--on"
+                _run_command(config_path, "catch-filter", "--cart", label, flag)
             _pause()
 
 

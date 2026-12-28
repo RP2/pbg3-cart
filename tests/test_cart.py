@@ -12,6 +12,7 @@ from pbg3.cart import (
     parse_flashgbx_info,
     refresh_profile_from_cart,
     remove_cart,
+    set_competitive_filter,
 )
 from pbg3.save_identity import save_fingerprint
 from pbg3.saves import BOT_SAVE_SIZE, CART_SAVE_SIZE, sha256_bytes
@@ -293,6 +294,26 @@ class RefreshTests(unittest.TestCase):
 
             with self.assertRaises(CartError):
                 refresh_profile_from_cart(root / "data", "emerald", backend)
+
+
+class CompetitiveFilterSettingTests(unittest.TestCase):
+    def test_competitive_filter_defaults_on_and_can_toggle_off(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            data = root / "data"
+            backend = FakeBackend(make_rom(), make_save_with_rtc())
+            profile = add_cart(data, root / "roms", "emerald", backend)
+            self.assertTrue(profile.competitive_filter)
+
+            updated = set_competitive_filter(data, "emerald", False)
+
+            self.assertFalse(updated.competitive_filter)
+            self.assertFalse(load_profile(data, "emerald").competitive_filter)
+            raw = profile.to_dict()
+            raw.pop("competitive_filter")
+            from pbg3.cart import CartProfile
+
+            self.assertTrue(CartProfile.from_dict(raw).competitive_filter)
 
 
 class RemoveCartTests(unittest.TestCase):

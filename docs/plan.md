@@ -217,7 +217,7 @@ Acceptance:
 - `pbg3 stop` sends SIGTERM to the run process; the run process terminates the bot gracefully, stops the sync watcher, and releases the lock.
 - A separate short cart I/O lock serializes FlashGBX. Read-only `rtc` status can run during a hunt; cart-writing commands are refused while a run owns the session.
 - Single entry point: `python pbg3.py <command>`; no command opens the menu.
-- TUI **Advanced** submenu holds write test and local cartridge profile removal. Removal requires typing the profile label and never touches the physical cartridge or shared ROMs.
+- TUI **Advanced** submenu holds write test, local cartridge profile removal, and the per-cartridge competitive catch filter toggle. Removal requires typing the profile label and never touches the physical cartridge or shared ROMs. Filter off means shiny-only.
 
 ## Risks
 

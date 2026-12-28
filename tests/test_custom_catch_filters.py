@@ -1,7 +1,9 @@
 import importlib.util
+import os
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import patch
 
 
 def load_filter():
@@ -69,11 +71,19 @@ class CustomCatchFilterTests(unittest.TestCase):
             )
         )
 
-    def test_shiny_only_roamers_ignore_non_shiny_matches(self):
-        pokemon = make_pokemon("Latios", "Timid", FakeIvs())
-        self.assertFalse(self.filter(pokemon))
-        perfect = make_pokemon("Latias", "Timid", FakeIvs())
-        self.assertFalse(self.filter(perfect))
+    def test_matches_roamer_when_competitive_filter_enabled(self):
+        with patch.dict(os.environ, {"PBG3_COMPETITIVE_FILTER": "1"}):
+            result = self.filter(make_pokemon("Latios", "Timid", FakeIvs()))
+        self.assertIn("Competitive Latios", result)
+
+    def test_environment_toggle_disables_competitive_matches(self):
+        with patch.dict(os.environ, {"PBG3_COMPETITIVE_FILTER": "0"}):
+            self.assertFalse(
+                self.filter(make_pokemon("Metagross", "Adamant", FakeIvs()))
+            )
+            self.assertFalse(
+                self.filter(make_pokemon("Latios", "Timid", FakeIvs()))
+            )
 
     def test_matches_base_form_for_starters_gifts_and_eggs(self):
         charmander = make_pokemon("Charmander", "Timid", FakeIvs())

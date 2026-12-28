@@ -53,6 +53,71 @@ def format_stats(stats: dict, emulator: dict) -> str:
     )
 
 
+_STAT_KEYS = (
+    ("hp", "HP"),
+    ("attack", "Atk"),
+    ("defence", "Def"),
+    ("special_attack", "SpA"),
+    ("special_defence", "SpD"),
+    ("speed", "Spe"),
+)
+
+
+def _format_stat_values(values, labeled: bool = False) -> str:
+    if not isinstance(values, dict):
+        return "?"
+    if labeled:
+        return " ".join(
+            f"{label} {values.get(key, '?')}" for key, label in _STAT_KEYS
+        )
+    return "/".join(str(values.get(key, "?")) for key, _ in _STAT_KEYS)
+
+
+def _dict_name(value, default: str = "?") -> str:
+    if isinstance(value, dict):
+        return str(value.get("name") or default)
+    if value is None:
+        return default
+    return str(value)
+
+
+def format_filter_match(entry: dict) -> str:
+    pokemon = entry.get("pokemon", {})
+    if not isinstance(pokemon, dict):
+        pokemon = {}
+    species = pokemon.get("species", {})
+    species_name = _dict_name(species, "")
+    if not species_name or species_name == "?":
+        species_name = str(
+            pokemon.get("species_name_for_stats")
+            or pokemon.get("name")
+            or "Pokémon"
+        )
+    parts = [
+        f"[FILTER] {species_name}",
+        f"match {entry.get('matching_custom_catch_filters') or 'custom filter'}",
+    ]
+    if pokemon.get("level") is not None:
+        parts.append(f"Lv {pokemon.get('level')}")
+    parts.append(_dict_name(pokemon.get("nature")))
+    parts.append(_dict_name(pokemon.get("ability")))
+    item = _dict_name(pokemon.get("held_item"), "")
+    if item:
+        parts.append(f"Item {item}")
+    parts.append("IVs " + _format_stat_values(pokemon.get("ivs"), labeled=True))
+    parts.append("EVs " + _format_stat_values(pokemon.get("evs"), labeled=True))
+    parts.append("Stats " + _format_stat_values(pokemon.get("stats"), labeled=True))
+    hp_type = _dict_name(pokemon.get("hidden_power_type"), "")
+    if hp_type:
+        hp_damage = pokemon.get("hidden_power_damage")
+        parts.append(
+            f"HP {hp_type}" + (f" {hp_damage}" if hp_damage is not None else "")
+        )
+    if pokemon.get("shiny_value") is not None:
+        parts.append(f"SV {pokemon.get('shiny_value')}")
+    return " | ".join(parts)
+
+
 def format_shiny(entry: dict) -> str:
     phase = entry.get("phase", {})
     pokemon = entry.get("shiny_encounter", {}).get("pokemon", {})
@@ -162,6 +227,17 @@ def shiny_warning(
     )
 
 
+def _max_encounter_id(entries) -> int | None:
+    if not isinstance(entries, list):
+        return None
+    ids = [
+        entry["encounter_id"]
+        for entry in entries
+        if isinstance(entry, dict) and isinstance(entry.get("encounter_id"), int)
+    ]
+    return max(ids, default=None)
+
+
 class LiveStats:
     """Print bot stats and new shiny entries while a session runs."""
 
@@ -177,10 +253,14 @@ class LiveStats:
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
         self._last_shiny_count: int | None = None
+        self._last_encounter_id: int | None = None
 
     def start(self) -> None:
         shiny_log = fetch_json(self.port, "/shiny_log")
         self._last_shiny_count = len(shiny_log) if isinstance(shiny_log, list) else 0
+        encounter_log = fetch_json(self.port, "/encounter_log")
+        if isinstance(encounter_log, list):
+            self._last_encounter_id = _max_encounter_id(encounter_log) or 0
         self._thread = threading.Thread(
             target=self._run, name="pbg3-live-stats", daemon=True
         )
@@ -208,3 +288,21 @@ class LiveStats:
                 for entry in shiny_log[self._last_shiny_count :]:
                     self.output("\a" + format_shiny(entry))
                 self._last_shiny_count = len(shiny_log)
+        encounter_log = fetch_json(self.port, "/encounter_log")
+        if isinstance(encounter_log, list):
+            latest_id = _max_encounter_id(encounter_log)
+            if self._last_encounter_id is None:
+                self._last_encounter_id = latest_id or 0
+            elif latest_id is not None and latest_id > self._last_encounter_id:
+                new_entries = [
+                    entry
+                    for entry in encounter_log
+                    if isinstance(entry, dict)
+                    and isinstance(entry.get("encounter_id"), int)
+                    and entry["encounter_id"] > self._last_encounter_id
+                ]
+                new_entries.sort(key=lambda entry: entry["encounter_id"])
+                for entry in new_entries:
+                    if entry.get("matching_custom_catch_filters"):
+                        self.output(format_filter_match(entry))
+                self._last_encounter_id = latest_id

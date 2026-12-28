@@ -2,6 +2,7 @@ import io
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 from pbg3.tui import _advanced_menu, _choose_mode, _run, run_tui
@@ -73,6 +74,18 @@ class RunMenuTests(unittest.TestCase):
         ):
             _advanced_menu(Path("/tmp"))
         run.assert_not_called()
+
+    def test_advanced_menu_toggles_competitive_filter(self):
+        with patch("builtins.input", side_effect=["3", "b"]), patch(
+            "pbg3.tui._choose_profile", return_value="ruby"
+        ), patch(
+            "pbg3.tui.load_profile",
+            return_value=SimpleNamespace(competitive_filter=True),
+        ), patch("pbg3.tui._run") as run, patch(
+            "pbg3.tui._pause"
+        ), redirect_stdout(io.StringIO()):
+            _advanced_menu(Path("/tmp"))
+        run.assert_called_once_with("catch-filter", "--cart", "ruby", "--off")
 
     def test_advanced_menu_keeps_write_test(self):
         with patch("builtins.input", side_effect=["1", "WRITE", "b"]), patch(

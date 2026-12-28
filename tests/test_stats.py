@@ -9,6 +9,7 @@ from pbg3.saves import sha256_bytes
 from pbg3.stats import (
     LiveStats,
     format_duration,
+    format_filter_match,
     format_shiny,
     format_stats,
     shiny_warning,
@@ -38,6 +39,46 @@ SAMPLE_SHINY = {
             },
             "shiny_value": 6,
         }
+    },
+}
+
+
+SAMPLE_FILTER_ENTRY = {
+    "encounter_id": 51,
+    "matching_custom_catch_filters": "Competitive Latios (Timid, IV sum 170)",
+    "pokemon": {
+        "species": {"name": "Latios"},
+        "level": 40,
+        "nature": {"name": "Timid"},
+        "ability": {"name": "Levitate"},
+        "held_item": None,
+        "ivs": {
+            "hp": 31,
+            "attack": 30,
+            "defence": 31,
+            "special_attack": 31,
+            "special_defence": 30,
+            "speed": 31,
+        },
+        "evs": {
+            "hp": 0,
+            "attack": 0,
+            "defence": 0,
+            "special_attack": 0,
+            "special_defence": 0,
+            "speed": 0,
+        },
+        "stats": {
+            "hp": 121,
+            "attack": 90,
+            "defence": 100,
+            "special_attack": 130,
+            "special_defence": 110,
+            "speed": 110,
+        },
+        "hidden_power_type": {"name": "Ice"},
+        "hidden_power_damage": 70,
+        "shiny_value": 1234,
     },
 }
 
@@ -75,6 +116,18 @@ class StatsFormatTests(unittest.TestCase):
         self.assertIn("SV 6", line)
         self.assertIn("3,537 encounters", line)
         self.assertIn("00:43:25", line)
+
+    def test_filter_line_includes_all_stats(self):
+        line = format_filter_match(SAMPLE_FILTER_ENTRY)
+        self.assertIn("[FILTER] Latios", line)
+        self.assertIn("Competitive Latios", line)
+        self.assertIn("Timid", line)
+        self.assertIn("Levitate", line)
+        self.assertIn("IVs HP 31 Atk 30 Def 31 SpA 31 SpD 30 Spe 31", line)
+        self.assertIn("EVs HP 0 Atk 0 Def 0 SpA 0 SpD 0 Spe 0", line)
+        self.assertIn("Stats HP 121 Atk 90 Def 100 SpA 130 SpD 110 Spe 110", line)
+        self.assertIn("HP Ice 70", line)
+        self.assertIn("SV 1234", line)
 
 
 class ShinyWarningTests(unittest.TestCase):
@@ -132,6 +185,38 @@ class ShinyWarningTests(unittest.TestCase):
             live.tick()
 
         self.assertEqual(sum(1 for line in output if "[SHINY]" in line), 1)
+
+    def test_filter_match_prints_once_with_all_stats(self):
+        emulator = {"bot_mode": "Manual", "current_fps": 60}
+        stats = {
+            "current_phase": {"encounters": 0},
+            "totals": {"total_encounters": 10, "shiny_encounters": 0},
+        }
+        old_entry = {"encounter_id": 50, "matching_custom_catch_filters": None, "pokemon": {}}
+
+        def fake_fetch(port, path, timeout=2.0):
+            if path == "/emulator":
+                return emulator
+            if path == "/stats":
+                return stats
+            if path == "/shiny_log":
+                return []
+            if path == "/encounter_log":
+                return [SAMPLE_FILTER_ENTRY, old_entry]
+            return None
+
+        output: list[str] = []
+        with patch("pbg3.stats.fetch_json", side_effect=fake_fetch):
+            live = LiveStats(1, output=output.append)
+            live._last_shiny_count = 0
+            live._last_encounter_id = 50
+            live.tick()
+            live.tick()
+
+        lines = [line for line in output if "[FILTER]" in line]
+        self.assertEqual(len(lines), 1)
+        self.assertIn("IVs HP 31 Atk 30 Def 31 SpA 31 SpD 30 Spe 31", lines[0])
+        self.assertIn("Stats HP 121", lines[0])
 
 
 if __name__ == "__main__":

@@ -73,6 +73,7 @@ class CartProfile:
     last_synced_sha256: str
     fingerprint: str | None = None
     writable: bool = False
+    competitive_filter: bool = True
     schema: int = 1
 
     def to_dict(self) -> dict:
@@ -99,6 +100,7 @@ class CartProfile:
                 last_synced_sha256=str(data["last_synced_sha256"]),
                 fingerprint=data.get("fingerprint"),
                 writable=bool(data.get("writable", False)),
+                competitive_filter=bool(data.get("competitive_filter", True)),
                 schema=int(data.get("schema", 1)),
             )
         except (KeyError, TypeError, ValueError) as error:
@@ -198,6 +200,13 @@ def write_profile(profile: CartProfile, data_dir: Path) -> Path:
 def set_write_policy(data_dir: Path, label: str, writable: bool) -> CartProfile:
     profile = load_profile(data_dir, label)
     updated = replace(profile, writable=writable)
+    write_profile(updated, data_dir)
+    return updated
+
+
+def set_competitive_filter(data_dir: Path, label: str, enabled: bool) -> CartProfile:
+    profile = load_profile(data_dir, label)
+    updated = replace(profile, competitive_filter=enabled)
     write_profile(updated, data_dir)
     return updated
 

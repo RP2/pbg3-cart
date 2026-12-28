@@ -166,6 +166,7 @@ def launch_bot(
     mode: str = "Manual",
     speed: int = 0,
     video: bool = True,
+    competitive_filter: bool = True,
 ) -> BotRun:
     if config.pokebot is None:
         raise BotError("pokebot is not configured")
@@ -191,11 +192,13 @@ def launch_bot(
     ]
     if not video:
         command.append("-nv")
+    environment = pokebot_environment(Path(config.pokebot))
+    environment["PBG3_COMPETITIVE_FILTER"] = "1" if competitive_filter else "0"
     try:
         process = subprocess.Popen(
             command,
             cwd=config.pokebot,
-            env=pokebot_environment(Path(config.pokebot)),
+            env=environment,
             stdin=subprocess.PIPE,
             stdout=log,
             stderr=subprocess.STDOUT,

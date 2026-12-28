@@ -3,13 +3,13 @@
 pbg3 copies this file into each bot profile as `customcatchfilters.py`.
 Tune KEY_IV and SUPPORT_IV to make hunts stricter or looser.
 Shiny encounters are handled by pokebot separately and are not filtered here.
+Set PBG3_COMPETITIVE_FILTER=0 (pbg3 catch-filter --off) for shiny-only hunts.
 """
+
+import os
 
 KEY_IV = 28
 SUPPORT_IV = 20
-
-# Only stop/catch these on shiny encounters. Non-shiny matches are ignored.
-SHINY_ONLY = {"Latios", "Latias"}
 
 
 def _build(natures, **ivs):
@@ -427,9 +427,9 @@ def _format_builds(builds):
 def custom_catch_filters(pokemon):
     """Return a target message when the encounter meets a competitive build."""
     try:
-        species = pokemon.species.name
-        if species in SHINY_ONLY:
+        if os.environ.get("PBG3_COMPETITIVE_FILTER", "1") == "0":
             return False
+        species = pokemon.species.name
         target_names = ENCOUNTER_TARGETS.get(species, (species,))
         nature = pokemon.nature.name
         ivs = pokemon.ivs

@@ -32,7 +32,7 @@ python pbg3.py
 - doctor, carts, add/refresh
 - run, status, stop
 - sync, RTC status/set
-- advanced: write test, remove cartridge profile
+- advanced: write test, remove cartridge profile, toggle competitive filter
 
 The same commands are available non-interactively:
 
@@ -44,6 +44,7 @@ python pbg3.py stats
 python pbg3.py stop
 python pbg3.py sync --cart emerald
 python pbg3.py rtc --cart emerald
+python pbg3.py catch-filter --cart emerald --off
 python pbg3.py backup --cart emerald
 python pbg3.py logs --tail 40
 ```
@@ -74,7 +75,7 @@ Supported Gen 3 Pokémon profiles are write-enabled by default. Every write stil
 - Real shiny save sync verified on the sacrificial cartridge, with pre-write backup and readback.
 - `SaveAndQuit` checkpoint and `stop --checkpoint` verified on hardware, including cold boot through the intro/title. The mode is also available in the pokebot GUI dropdown.
 - Automatic cart refresh at `run` start; stale bot state is archived.
-- Bundled competitive catch filter in `plugins/pbg3_custom_catch_filters.py`, copied into every bot profile as `customcatchfilters.py`. Covers Battle Frontier-legal RSE/FRLG targets; tune `KEY_IV` / `SUPPORT_IV` in the repo file. `SHINY_ONLY` lists species where only shinies should stop the hunt. Match messages show the final target's nature and minimum IVs. Shinies are still caught independently.
+- Bundled competitive catch filter in `plugins/pbg3_custom_catch_filters.py`, copied into every bot profile as `customcatchfilters.py`. Covers Battle Frontier-legal RSE/FRLG targets; tune `KEY_IV` / `SUPPORT_IV` in the repo file. Toggle it per cartridge in TUI Advanced or with `catch-filter --on/--off`; off means shiny-only. Match messages show the final target's nature and minimum IVs; the terminal prints a `[FILTER]` line with all IVs, EVs, stats, nature, ability, and Hidden Power. Shinies are still caught independently.
 - `Daycare` keeps hatched eggs matching the filter.
 
 Pending:

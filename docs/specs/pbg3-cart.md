@@ -168,7 +168,7 @@ A cartridge profile is reused across hunts. Changing the bot mode does not creat
 
 The single entry point is `python pbg3.py <command>`. With no command and a TTY, it opens the interactive terminal menu.
 
-Implemented: `doctor`, `init`, `add`, `carts`, `remove`, `protect`, `allow-writes`, `refresh`, `run`, `status`, `stats`, `stop`, `sync`, `rtc`, `write-test`, `backup`, `restore`, `logs`.
+Implemented: `doctor`, `init`, `add`, `carts`, `remove`, `protect`, `allow-writes`, `catch-filter`, `refresh`, `run`, `status`, `stats`, `stop`, `sync`, `rtc`, `write-test`, `backup`, `restore`, `logs`.
 
 ```text
 pbg3 doctor
@@ -177,6 +177,7 @@ pbg3 add LABEL
 pbg3 carts
 pbg3 protect --cart LABEL
 pbg3 allow-writes --cart LABEL --confirm
+pbg3 catch-filter --cart LABEL --on|--off
 pbg3 refresh --cart LABEL
 pbg3 run [--cart LABEL] [--mode MODE] [--speed N] [--checkpoint]
 pbg3 stop [--checkpoint]

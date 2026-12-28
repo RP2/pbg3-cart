@@ -5,12 +5,14 @@ import threading
 import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from unittest.mock import patch
 
 from pbg3.bot import (
     BotError,
     BotProfile,
     BotRun,
     free_port,
+    launch_bot,
     launch_settings,
     prepare_bot_profile,
     stop_bot,
@@ -128,6 +130,27 @@ class ProfilePreparationTests(unittest.TestCase):
 
             with self.assertRaises(BotError):
                 prepare_bot_profile(config, load_profile(config.data_dir, "emerald"))
+
+
+class LaunchEnvironmentTests(unittest.TestCase):
+    def test_competitive_filter_toggle_is_passed_to_bot(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            config, _, _ = make_config(root)
+            bot_profile = BotProfile(
+                name="pbg3-emerald",
+                path=root / "profile",
+                http_port=1234,
+                rom_file="rom.gba",
+            )
+            with patch("pbg3.bot.subprocess.Popen") as popen:
+                popen.return_value.stdin = None
+                launch_bot(config, bot_profile, competitive_filter=False)
+            self.assertEqual(popen.call_args.kwargs["env"]["PBG3_COMPETITIVE_FILTER"], "0")
+            with patch("pbg3.bot.subprocess.Popen") as popen:
+                popen.return_value.stdin = None
+                launch_bot(config, bot_profile, competitive_filter=True)
+            self.assertEqual(popen.call_args.kwargs["env"]["PBG3_COMPETITIVE_FILTER"], "1")
 
 
 class LaunchSettingsTests(unittest.TestCase):
