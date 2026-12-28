@@ -54,7 +54,7 @@ from .session import (
     write_state,
 )
 from .stats import LiveStats, fetch_json, format_shiny, format_stats, shiny_warning
-from .sync import SyncError, latest_snapshot, sync_snapshot
+from .sync import SyncError, latest_snapshot, snapshot_names, sync_snapshot
 from .write_test import WriteTestError, write_test
 
 
@@ -542,6 +542,8 @@ def cmd_run(args: argparse.Namespace) -> int:
                 status=lambda message: print(f"  {message}...", flush=True),
             )
         bot_profile = prepare_bot_profile(config, profile)
+        saves_dir = bot_profile.path / "saves"
+        existing_snapshots = snapshot_names(saves_dir)
         speed, video = launch_settings(args.mode, args.speed)
         print(f"bot profile: {bot_profile.name} ({bot_profile.path})")
         print(f"write policy: {'writable' if profile.writable else 'read-only'}")
@@ -606,7 +608,7 @@ def cmd_run(args: argparse.Namespace) -> int:
 
         clean_exit = stop_requested or bot_run.process.returncode == 0
         if profile.writable and clean_exit:
-            latest = latest_snapshot(bot_profile.path / "saves")
+            latest = latest_snapshot(saves_dir, exclude=existing_snapshots)
             if latest is not None:
                 try:
                     with CartLock(config.data_dir):
@@ -623,6 +625,8 @@ def cmd_run(args: argparse.Namespace) -> int:
                         print("[final sync] latest save already synced")
                 except (SyncError, SessionError) as error:
                     print(f"[final sync] failed: {error}")
+            else:
+                print("[final sync] no new in-game save this session; cartridge unchanged")
 
         if isinstance(shiny_log_on_stop, list):
             current_profile = load_profile(config.data_dir, args.cart)

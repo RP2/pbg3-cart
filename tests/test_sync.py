@@ -79,6 +79,20 @@ class SyncPolicyTests(unittest.TestCase):
             self.assertEqual(latest_snapshot(saves), new)
             self.assertIsNone(latest_snapshot(saves / "missing"))
 
+    def test_latest_snapshot_can_exclude_existing_files(self):
+        with tempfile.TemporaryDirectory() as directory:
+            saves = Path(directory)
+            old = saves / "old.sav"
+            new = saves / "new.sav"
+            old.write_bytes(b"old")
+            new.write_bytes(b"new")
+            future = time.time() + 10
+            import os
+
+            os.utime(old, (future, future))
+            self.assertEqual(latest_snapshot(saves, exclude={"old.sav"}), new)
+            self.assertIsNone(latest_snapshot(saves, exclude={"old.sav", "new.sav"}))
+
 
 class SyncSnapshotTests(unittest.TestCase):
     def test_success_updates_profile_and_backups(self):

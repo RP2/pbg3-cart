@@ -91,11 +91,22 @@ def prune_rolling(backups_dir: Path, keep: int = ROLLING_KEEP) -> list[Path]:
     return removed
 
 
-def latest_snapshot(saves_dir: Path) -> Path | None:
+def snapshot_names(saves_dir: Path) -> set[str]:
+    saves_dir = Path(saves_dir)
+    if not saves_dir.is_dir():
+        return set()
+    return {path.name for path in saves_dir.glob("*.sav") if path.is_file()}
+
+
+def latest_snapshot(saves_dir: Path, exclude: set[str] | None = None) -> Path | None:
     saves_dir = Path(saves_dir)
     if not saves_dir.is_dir():
         return None
-    files = [path for path in saves_dir.glob("*.sav") if path.is_file()]
+    files = [
+        path
+        for path in saves_dir.glob("*.sav")
+        if path.is_file() and (exclude is None or path.name not in exclude)
+    ]
     return max(files, key=lambda path: (path.stat().st_mtime_ns, path.name), default=None)
 
 

@@ -4,12 +4,22 @@ import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
+from pbg3.bot import BotProfile, BotRun
 from pbg3.cli import main
 from pbg3.config import Config
 from pbg3.doctor import exit_code, run_checks
 from pbg3.tools import udev_rule
+
+
+class FakeProcess:
+    pid = 4242
+    returncode = 0
+
+    def poll(self):
+        return 0
 
 
 def make_fake_tools(root: Path) -> tuple[Path, Path]:
@@ -157,6 +167,67 @@ class CliTests(unittest.TestCase):
             self.assertEqual(result, 1)
             self.assertIn("active session", error.getvalue())
             self.assertTrue(cart_dir.is_dir())
+
+
+class RunFinalSyncTests(unittest.TestCase):
+    def _run(self, root: Path, create_new_snapshot: bool = False):
+        saves = root / "saves"
+        saves.mkdir()
+        (saves / "old.sav").write_bytes(b"old")
+        config = Config(
+            flashgbx=Path("/bin/true"),
+            pokebot=root / "pokebot",
+            config_path=root / "config.toml",
+            data_dir=root / "data",
+        )
+        bot_profile = BotProfile(
+            name="pbg3-ruby",
+            path=root,
+            http_port=1234,
+            rom_file="Pokemon - Ruby Version (USA, Europe).gba",
+        )
+
+        def launch(*args, **kwargs):
+            if create_new_snapshot:
+                (saves / "new.sav").write_bytes(b"new")
+            return BotRun(
+                process=FakeProcess(),
+                profile=bot_profile,
+                log_path=root / "bot.log",
+            )
+
+        emulator = {"bot_mode": "Manual", "current_fps": 60, "game": {"name": "Pokemon Ruby"}}
+        output = io.StringIO()
+        with patch("pbg3.cli.load_config", return_value=config), patch(
+            "pbg3.cli.FlashGBX"
+        ), patch(
+            "pbg3.cli.refresh_profile_from_cart",
+            return_value=SimpleNamespace(label="ruby", writable=True),
+        ), patch("pbg3.cli.prepare_bot_profile", return_value=bot_profile), patch(
+            "pbg3.cli.launch_bot", side_effect=launch
+        ), patch("pbg3.cli.wait_for_http", return_value=emulator), patch(
+            "pbg3.cli.wait_for_fps", return_value=emulator
+        ), patch("pbg3.cli.LiveStats"), patch("pbg3.cli.signal.signal"), patch(
+            "pbg3.cli.sync_snapshot"
+        ) as sync, redirect_stdout(output):
+            result = main(
+                ["--config", str(config.config_path), "run", "--cart", "ruby", "--mode", "Manual"]
+            )
+        return result, sync, output.getvalue(), saves
+
+    def test_does_not_sync_preexisting_snapshot_from_earlier_session(self):
+        with tempfile.TemporaryDirectory() as directory:
+            result, sync, output, _ = self._run(Path(directory))
+        self.assertEqual(result, 0)
+        sync.assert_not_called()
+        self.assertIn("no new in-game save", output)
+
+    def test_syncs_new_snapshot_created_during_session(self):
+        with tempfile.TemporaryDirectory() as directory:
+            result, sync, _, saves = self._run(Path(directory), create_new_snapshot=True)
+        self.assertEqual(result, 0)
+        sync.assert_called_once()
+        self.assertEqual(sync.call_args.args[3], saves / "new.sav")
 
 
 class DoctorTests(unittest.TestCase):

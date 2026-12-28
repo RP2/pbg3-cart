@@ -64,7 +64,7 @@ Supported Gen 3 Pokémon profiles are write-enabled by default. Every write stil
 - Every write takes a pre-write backup and readback. `protect` makes a profile read-only.
 - RTC status and explicit RTC correction.
 - Local save snapshots during the session; no automatic cart write on every in-game save.
-- One final verified sync on clean close/stop, or manual `sync`/`stop --checkpoint`, with core-only writes and rolling backups.
+- One final verified sync on clean close/stop, or manual `sync`/`stop --checkpoint`, with core-only writes and rolling backups. Final sync only uses saves created during the current session; old snapshots are never silently written back.
 - Live terminal stats every 5s and a `[SHINY]` summary with the completed phase count.
 - One shiny notification per new entry; old entries are not replayed.
 - Stop-without-save warning when the latest synced save predates the shiny.
