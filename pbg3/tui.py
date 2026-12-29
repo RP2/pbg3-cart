@@ -158,6 +158,7 @@ def _advanced_menu(data_dir: Path, config_path: Path | None = None) -> None:
         print("  1) Write test")
         print("  2) Remove cartridge")
         print("  3) Toggle competitive catch filter")
+        print("  4) Toggle pause on hit")
         print("  b) Back")
         try:
             choice = input("\nSelect: ").strip().lower()
@@ -189,6 +190,13 @@ def _advanced_menu(data_dir: Path, config_path: Path | None = None) -> None:
                 profile = load_profile(data_dir, label)
                 flag = "--off" if profile.competitive_filter else "--on"
                 _run_command(config_path, "catch-filter", "--cart", label, flag)
+            _pause()
+        elif choice == "4":
+            label = _choose_profile(data_dir)
+            if label:
+                profile = load_profile(data_dir, label)
+                flag = "--off" if profile.pause_on_hit else "--on"
+                _run_command(config_path, "pause-on-hit", "--cart", label, flag)
             _pause()
 
 

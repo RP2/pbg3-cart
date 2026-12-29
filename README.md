@@ -32,7 +32,7 @@ python pbg3.py
 - doctor, carts, add/refresh
 - run, status, stop
 - sync, RTC status/set
-- advanced: write test, remove cartridge profile, toggle competitive filter
+- advanced: write test, remove cartridge profile, toggle competitive filter, toggle pause on hit
 
 The same commands are available non-interactively:
 
@@ -45,6 +45,7 @@ python pbg3.py stop
 python pbg3.py sync --cart emerald
 python pbg3.py rtc --cart emerald
 python pbg3.py catch-filter --cart emerald --off
+python pbg3.py pause-on-hit --cart emerald --off
 python pbg3.py backup --cart emerald
 python pbg3.py logs --tail 40
 ```
@@ -77,6 +78,7 @@ Supported Gen 3 Pokémon profiles are write-enabled by default. Every write stil
 - `SaveAndQuit` checkpoint and `stop --checkpoint` verified on hardware, including cold boot through the intro/title. The mode is also available in the pokebot GUI dropdown.
 - Automatic cart refresh at `run` start; stale bot state is archived.
 - Bundled competitive catch filter in `plugins/pbg3_custom_catch_filters.py`, copied into every bot profile as `customcatchfilters.py`. Targets audited against Smogon ADV OU/UU and Battle Frontier viability, Battle Frontier-legal only; key IVs default to 30+ and secondary IVs to 24+, plus standard competitive abilities and Hidden Power type/damage where relevant (`KEY_IV` / `SUPPORT_IV` in the repo file). Off by default (shiny-only). Toggle per cartridge in TUI Advanced or with `catch-filter --on/--off`. Match messages show the final target's nature, IVs, ability, and Hidden Power requirements; the terminal prints a `[FILTER]` line with all IVs, EVs, stats, nature, ability, and Hidden Power. Shinies are still caught independently.
+- Pause on hit is on by default. Shiny or competitive-filter hits freeze the emulator process at that frame, save state, print full stats, and prompt in the TUI: Enter resumes, Ctrl+C stops the session. Toggle per cartridge in TUI Advanced or with `pause-on-hit --on/--off`.
 - `Daycare` keeps hatched eggs matching the filter.
 
 Pending:

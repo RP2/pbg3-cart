@@ -118,6 +118,16 @@ def format_filter_match(entry: dict) -> str:
     return " | ".join(parts)
 
 
+def format_hit_marker(entry: dict) -> str:
+    data = dict(entry)
+    if not data.get("matching_custom_catch_filters"):
+        data["matching_custom_catch_filters"] = data.get("value") or "hit"
+    line = format_filter_match(data)
+    if line.startswith("[FILTER] "):
+        return "[HIT] " + line[len("[FILTER] ") :]
+    return line
+
+
 def format_shiny(entry: dict) -> str:
     phase = entry.get("phase", {})
     pokemon = entry.get("shiny_encounter", {}).get("pokemon", {})

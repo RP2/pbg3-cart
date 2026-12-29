@@ -87,6 +87,18 @@ class RunMenuTests(unittest.TestCase):
             _advanced_menu(Path("/tmp"))
         run.assert_called_once_with("catch-filter", "--cart", "ruby", "--off")
 
+    def test_advanced_menu_toggles_pause_on_hit(self):
+        with patch("builtins.input", side_effect=["4", "b"]), patch(
+            "pbg3.tui._choose_profile", return_value="ruby"
+        ), patch(
+            "pbg3.tui.load_profile",
+            return_value=SimpleNamespace(pause_on_hit=True),
+        ), patch("pbg3.tui._run") as run, patch(
+            "pbg3.tui._pause"
+        ), redirect_stdout(io.StringIO()):
+            _advanced_menu(Path("/tmp"))
+        run.assert_called_once_with("pause-on-hit", "--cart", "ruby", "--off")
+
     def test_advanced_menu_keeps_write_test(self):
         with patch("builtins.input", side_effect=["1", "WRITE", "b"]), patch(
             "pbg3.tui._choose_profile", return_value="ruby"

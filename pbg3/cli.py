@@ -18,6 +18,7 @@ from pathlib import Path
 from . import __version__
 from .bot import (
     BotError,
+    BotRun,
     launch_bot,
     launch_settings,
     prepare_bot_profile,
@@ -34,6 +35,7 @@ from .cart import (
     refresh_profile_from_cart,
     remove_cart,
     set_competitive_filter,
+    set_pause_on_hit,
     set_write_policy,
 )
 from .checkpoint import (
@@ -54,7 +56,14 @@ from .session import (
     read_state,
     write_state,
 )
-from .stats import LiveStats, fetch_json, format_shiny, format_stats, shiny_warning
+from .stats import (
+    LiveStats,
+    fetch_json,
+    format_hit_marker,
+    format_shiny,
+    format_stats,
+    shiny_warning,
+)
 from .sync import (
     SyncError,
     clear_pending_sync,
@@ -123,6 +132,23 @@ def build_parser() -> argparse.ArgumentParser:
         "--off",
         action="store_true",
         help="disable competitive catch filter matches (shiny-only)",
+    )
+
+    pause_on_hit = subparsers.add_parser(
+        "pause-on-hit",
+        help="pause the emulator and prompt when a shiny or filtered hit appears",
+    )
+    pause_on_hit.add_argument("--cart", required=True, help="cartridge profile label")
+    pause_on_hit_mode = pause_on_hit.add_mutually_exclusive_group(required=True)
+    pause_on_hit_mode.add_argument(
+        "--on",
+        action="store_true",
+        help="pause on hit",
+    )
+    pause_on_hit_mode.add_argument(
+        "--off",
+        action="store_true",
+        help="do not pause on hit",
     )
 
     allow_writes = subparsers.add_parser(
@@ -336,7 +362,8 @@ def cmd_carts(args: argparse.Namespace) -> int:
         policy = "writable" if profile.writable else "read-only"
         ident = f" id={profile.fingerprint[:10]}" if profile.fingerprint else ""
         filter_state = "comp-filter" if profile.competitive_filter else "shiny-only"
-        status_parts = [policy, filter_state]
+        pause_state = "pause-hit" if profile.pause_on_hit else "no-pause"
+        status_parts = [policy, filter_state, pause_state]
         if load_pending_sync(config.data_dir, profile.label) is not None:
             status_parts.append("pending-sync")
         print(
@@ -459,6 +486,15 @@ def cmd_catch_filter(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_pause_on_hit(args: argparse.Namespace) -> int:
+    config = load_config(args.config)
+    with SessionLock(config.data_dir, args.cart):
+        profile = set_pause_on_hit(config.data_dir, args.cart, not args.off)
+    state = "on" if profile.pause_on_hit else "off"
+    print(f"{profile.label}: pause on hit {state}")
+    return 0
+
+
 def cmd_allow_writes(args: argparse.Namespace) -> int:
     if not args.confirm:
         print(
@@ -547,6 +583,43 @@ def cmd_rtc(args: argparse.Namespace) -> int:
         return 0
 
 
+def _handle_hit_pause(bot_run: BotRun) -> bool:
+    marker = bot_run.hit_marker
+    if marker is None:
+        return True
+    try:
+        payload = json.loads(marker.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        payload = None
+    if isinstance(payload, dict) and payload:
+        print(format_hit_marker(payload), flush=True)
+    else:
+        print("[HIT] encounter paused", flush=True)
+    print("Emulator paused on hit. Press Enter to continue, Ctrl+C to stop.", flush=True)
+
+    def interrupt(signum, frame) -> None:
+        raise KeyboardInterrupt
+
+    previous_sigint = signal.getsignal(signal.SIGINT)
+    previous_sigterm = signal.getsignal(signal.SIGTERM)
+    signal.signal(signal.SIGINT, signal.default_int_handler)
+    signal.signal(signal.SIGTERM, interrupt)
+    try:
+        input()
+        resume = True
+    except (EOFError, KeyboardInterrupt, OSError):
+        resume = False
+    finally:
+        signal.signal(signal.SIGINT, previous_sigint)
+        signal.signal(signal.SIGTERM, previous_sigterm)
+    marker.unlink(missing_ok=True)
+    try:
+        os.kill(bot_run.process.pid, signal.SIGCONT)
+    except ProcessLookupError:
+        pass
+    return resume
+
+
 def cmd_run(args: argparse.Namespace) -> int:
     config = load_config(args.config)
     if config.pokebot is None:
@@ -618,6 +691,10 @@ def cmd_run(args: argparse.Namespace) -> int:
             "catch filter: "
             f"{'competitive targets' if profile.competitive_filter else 'shiny-only'}"
         )
+        pause_on_hit = profile.pause_on_hit and sys.stdin.isatty()
+        print(f"pause on hit: {'on' if pause_on_hit else 'off'}")
+        if profile.pause_on_hit and not pause_on_hit:
+            print("pause on hit disabled: stdin is not a TTY")
         print(f"HTTP: http://127.0.0.1:{bot_profile.http_port}/emulator")
         print(f"start: {args.mode} at {speed}x, video {'on' if video else 'off'}")
         bot_run = launch_bot(
@@ -627,6 +704,7 @@ def cmd_run(args: argparse.Namespace) -> int:
             speed=speed,
             video=video,
             competitive_filter=profile.competitive_filter,
+            pause_on_hit=pause_on_hit,
         )
         print(f"log: {bot_run.log_path}")
 
@@ -674,6 +752,13 @@ def cmd_run(args: argparse.Namespace) -> int:
             if stop_requested:
                 shiny_log_on_stop = fetch_json(bot_profile.http_port, "/shiny_log")
                 break
+            if (
+                bot_run.hit_marker is not None
+                and bot_run.hit_marker.is_file()
+                and not _handle_hit_pause(bot_run)
+            ):
+                stop_requested = True
+                continue
             time.sleep(0.2)
         if stop_requested and bot_run.process.poll() is None:
             stop_bot(bot_run)
@@ -732,8 +817,11 @@ def cmd_run(args: argparse.Namespace) -> int:
     finally:
         if live_stats is not None:
             live_stats.stop()
-        if bot_run is not None and bot_run.process.poll() is None:
-            stop_bot(bot_run)
+        if bot_run is not None:
+            if bot_run.hit_marker is not None:
+                bot_run.hit_marker.unlink(missing_ok=True)
+            if bot_run.process.poll() is None:
+                stop_bot(bot_run)
         lock.release()
 
 
@@ -985,6 +1073,8 @@ def main(argv: list[str] | None = None) -> int:
             return cmd_protect(args)
         if args.command == "catch-filter":
             return cmd_catch_filter(args)
+        if args.command == "pause-on-hit":
+            return cmd_pause_on_hit(args)
         if args.command == "allow-writes":
             return cmd_allow_writes(args)
         if args.command == "refresh":

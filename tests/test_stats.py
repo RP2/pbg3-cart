@@ -10,6 +10,7 @@ from pbg3.stats import (
     LiveStats,
     format_duration,
     format_filter_match,
+    format_hit_marker,
     format_shiny,
     format_stats,
     shiny_warning,
@@ -128,6 +129,14 @@ class StatsFormatTests(unittest.TestCase):
         self.assertIn("Stats HP 121 Atk 90 Def 100 SpA 130 SpD 110 Spe 110", line)
         self.assertIn("HP Ice 70", line)
         self.assertIn("SV 1234", line)
+
+    def test_hit_marker_line_uses_hit_prefix_and_value_fallback(self):
+        entry = dict(SAMPLE_FILTER_ENTRY)
+        entry["matching_custom_catch_filters"] = None
+        entry["value"] = "Shiny"
+        line = format_hit_marker(entry)
+        self.assertIn("[HIT] Latios", line)
+        self.assertIn("Shiny", line)
 
 
 class ShinyWarningTests(unittest.TestCase):

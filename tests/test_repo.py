@@ -30,14 +30,15 @@ class RepositoryHygieneTests(unittest.TestCase):
 
     def test_checkpoint_plugin_compiles(self):
         root = Path(__file__).resolve().parents[1]
-        result = subprocess.run(
-            [sys.executable, "-m", "py_compile", "plugins/pbg3_save_and_quit.py"],
-            cwd=root,
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-        self.assertEqual(result.returncode, 0, result.stderr)
+        for plugin in ("plugins/pbg3_save_and_quit.py", "plugins/pbg3_pause_on_hit.py"):
+            result = subprocess.run(
+                [sys.executable, "-m", "py_compile", plugin],
+                cwd=root,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
 
 
 if __name__ == "__main__":

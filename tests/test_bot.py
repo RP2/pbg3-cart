@@ -72,6 +72,7 @@ class ProfilePreparationTests(unittest.TestCase):
             self.assertEqual(profile.http_port, 0) if False else None
             self.assertGreater(profile.http_port, 0)
             self.assertTrue((bot / "plugins" / "pbg3_save_and_quit.py").is_file())
+            self.assertTrue((bot / "plugins" / "pbg3_pause_on_hit.py").is_file())
             source = Path(__file__).resolve().parents[1] / "plugins" / "pbg3_custom_catch_filters.py"
             self.assertEqual(
                 (profile.path / "customcatchfilters.py").read_bytes(), source.read_bytes()
@@ -154,7 +155,15 @@ class LaunchEnvironmentTests(unittest.TestCase):
             with patch("pbg3.bot.subprocess.Popen") as popen:
                 popen.return_value.stdin = None
                 launch_bot(config, bot_profile)
-            self.assertEqual(popen.call_args.kwargs["env"]["PBG3_COMPETITIVE_FILTER"], "0")
+            env = popen.call_args.kwargs["env"]
+            self.assertEqual(env["PBG3_COMPETITIVE_FILTER"], "0")
+            self.assertEqual(env["PBG3_PAUSE_ON_HIT"], "1")
+            self.assertIn("PBG3_HIT_MARKER", env)
+            with patch("pbg3.bot.subprocess.Popen") as popen:
+                popen.return_value.stdin = None
+                launch_bot(config, bot_profile, pause_on_hit=False)
+            self.assertEqual(popen.call_args.kwargs["env"]["PBG3_PAUSE_ON_HIT"], "0")
+            self.assertNotIn("PBG3_HIT_MARKER", popen.call_args.kwargs["env"])
 
 
 class LaunchSettingsTests(unittest.TestCase):

@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import shutil
+import signal
 import socket
 import subprocess
 import time
@@ -37,6 +38,7 @@ class BotRun:
     process: subprocess.Popen
     profile: BotProfile
     log_path: Path
+    hit_marker: Path | None = None
 
 
 def free_port() -> int:
@@ -71,6 +73,20 @@ def install_custom_catch_filters(profile_path: Path) -> Path:
     return target
 
 
+def install_pause_on_hit_plugin(config: Config) -> Path:
+    if config.pokebot is None:
+        raise BotError("pokebot is not configured")
+    source = Path(__file__).resolve().parents[1] / "plugins" / "pbg3_pause_on_hit.py"
+    if not source.is_file():
+        raise BotError(f"pause-on-hit plugin not found: {source}")
+    target_dir = Path(config.pokebot) / "plugins"
+    target_dir.mkdir(parents=True, exist_ok=True)
+    target = target_dir / source.name
+    if not target.is_file() or target.read_bytes() != source.read_bytes():
+        shutil.copyfile(source, target)
+    return target
+
+
 def _write_atomic(path: Path, text: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_name(path.name + ".tmp")
@@ -93,6 +109,7 @@ def prepare_bot_profile(config: Config, profile: CartProfile) -> BotProfile:
     if not (bot_root / "pokebot.py").is_file():
         raise BotError(f"pokebot.py not found under {bot_root}")
     install_checkpoint_plugin(config)
+    install_pause_on_hit_plugin(config)
 
     roms = bot_root / "roms"
     rom_path = roms / profile.rom_file
@@ -167,6 +184,7 @@ def launch_bot(
     speed: int = 0,
     video: bool = True,
     competitive_filter: bool = False,
+    pause_on_hit: bool = True,
 ) -> BotRun:
     if config.pokebot is None:
         raise BotError("pokebot is not configured")
@@ -194,6 +212,15 @@ def launch_bot(
         command.append("-nv")
     environment = pokebot_environment(Path(config.pokebot))
     environment["PBG3_COMPETITIVE_FILTER"] = "1" if competitive_filter else "0"
+    environment["PBG3_PAUSE_ON_HIT"] = "1" if pause_on_hit else "0"
+    hit_marker = None
+    if pause_on_hit:
+        hit_marker = Path(config.data_dir) / "run" / "hit.json"
+        hit_marker.parent.mkdir(parents=True, exist_ok=True)
+        hit_marker.unlink(missing_ok=True)
+        environment["PBG3_HIT_MARKER"] = str(hit_marker)
+    else:
+        environment.pop("PBG3_HIT_MARKER", None)
     try:
         process = subprocess.Popen(
             command,
@@ -214,7 +241,12 @@ def launch_bot(
         process.stdin.write("n\n")
         process.stdin.flush()
 
-    return BotRun(process=process, profile=bot_profile, log_path=log_path)
+    return BotRun(
+        process=process,
+        profile=bot_profile,
+        log_path=log_path,
+        hit_marker=hit_marker,
+    )
 
 
 def fetch_emulator(port: int, timeout: float = 2.0) -> dict | None:
@@ -270,6 +302,10 @@ def wait_for_http(bot_run: BotRun, timeout: int = 90) -> dict:
 
 def stop_bot(bot_run: BotRun, timeout: int = 30) -> None:
     if bot_run.process.poll() is not None:
+        return
+    try:
+        os.kill(bot_run.process.pid, signal.SIGCONT)
+    except ProcessLookupError:
         return
     bot_run.process.terminate()
     try:

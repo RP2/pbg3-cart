@@ -13,6 +13,7 @@ from pbg3.cart import (
     refresh_profile_from_cart,
     remove_cart,
     set_competitive_filter,
+    set_pause_on_hit,
 )
 from pbg3.save_identity import save_fingerprint
 from pbg3.saves import BOT_SAVE_SIZE, CART_SAVE_SIZE, sha256_bytes
@@ -314,6 +315,13 @@ class CompetitiveFilterSettingTests(unittest.TestCase):
             from pbg3.cart import CartProfile
 
             self.assertFalse(CartProfile.from_dict(raw).competitive_filter)
+            self.assertTrue(profile.pause_on_hit)
+            updated = set_pause_on_hit(data, "emerald", False)
+            self.assertFalse(updated.pause_on_hit)
+            self.assertFalse(load_profile(data, "emerald").pause_on_hit)
+            raw = profile.to_dict()
+            raw.pop("pause_on_hit")
+            self.assertTrue(CartProfile.from_dict(raw).pause_on_hit)
 
 
 class RemoveCartTests(unittest.TestCase):

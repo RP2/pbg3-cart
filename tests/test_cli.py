@@ -1,4 +1,5 @@
 import io
+import json
 import os
 import tempfile
 import unittest
@@ -8,7 +9,7 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 from pbg3.bot import BotProfile, BotRun
-from pbg3.cli import main
+from pbg3.cli import _handle_hit_pause, main
 from pbg3.config import Config
 from pbg3.doctor import exit_code, run_checks
 from pbg3.sync import SyncError, load_pending_sync, record_pending_sync
@@ -217,7 +218,10 @@ class RunFinalSyncTests(unittest.TestCase):
         ), patch(
             "pbg3.cli.refresh_profile_from_cart",
             return_value=SimpleNamespace(
-                label="ruby", writable=True, competitive_filter=True
+                label="ruby",
+                writable=True,
+                competitive_filter=True,
+                pause_on_hit=False,
             ),
         ), patch("pbg3.cli.prepare_bot_profile", return_value=bot_profile), patch(
             "pbg3.cli.launch_bot", side_effect=launch
@@ -273,6 +277,71 @@ class RunFinalSyncTests(unittest.TestCase):
         sync.assert_called_once()
         self.assertEqual(pending, saves / "new.sav")
         self.assertIn("unsynced snapshot remembered", output)
+
+
+class HitPauseTests(unittest.TestCase):
+    def test_hit_pause_prints_stats_and_resumes_process(self):
+        with tempfile.TemporaryDirectory() as directory:
+            marker = Path(directory) / "hit.json"
+            marker.write_text(
+                json.dumps(
+                    {
+                        "value": "CustomFilterMatch",
+                        "matching_custom_catch_filters": "Competitive Latios",
+                        "pokemon": {
+                            "species": {"name": "Latios"},
+                            "nature": {"name": "Timid"},
+                            "ability": {"name": "Levitate"},
+                            "ivs": {"hp": 31, "attack": 30, "defence": 31, "special_attack": 31, "special_defence": 30, "speed": 31},
+                        },
+                    }
+                )
+            )
+            bot_profile = BotProfile(
+                name="pbg3-ruby",
+                path=Path(directory),
+                http_port=1234,
+                rom_file="rom.gba",
+            )
+            bot_run = BotRun(
+                process=FakeProcess(),
+                profile=bot_profile,
+                log_path=Path(directory) / "bot.log",
+                hit_marker=marker,
+            )
+            output = io.StringIO()
+            with patch("builtins.input", return_value=""), patch(
+                "os.kill"
+            ) as kill, redirect_stdout(output):
+                self.assertTrue(_handle_hit_pause(bot_run))
+            self.assertFalse(marker.exists())
+            self.assertIn("[HIT] Latios", output.getvalue())
+            self.assertIn("Emulator paused on hit", output.getvalue())
+            kill.assert_called_once()
+            self.assertEqual(kill.call_args.args[0], 4242)
+
+    def test_hit_pause_ctrl_c_stops_after_resuming(self):
+        with tempfile.TemporaryDirectory() as directory:
+            marker = Path(directory) / "hit.json"
+            marker.write_text("{}")
+            bot_profile = BotProfile(
+                name="pbg3-ruby",
+                path=Path(directory),
+                http_port=1234,
+                rom_file="rom.gba",
+            )
+            bot_run = BotRun(
+                process=FakeProcess(),
+                profile=bot_profile,
+                log_path=Path(directory) / "bot.log",
+                hit_marker=marker,
+            )
+            with patch("builtins.input", side_effect=KeyboardInterrupt()), patch(
+                "os.kill"
+            ) as kill, redirect_stdout(io.StringIO()):
+                self.assertFalse(_handle_hit_pause(bot_run))
+            self.assertFalse(marker.exists())
+            kill.assert_called_once()
 
 
 class DoctorTests(unittest.TestCase):

@@ -74,6 +74,7 @@ class CartProfile:
     fingerprint: str | None = None
     writable: bool = False
     competitive_filter: bool = False
+    pause_on_hit: bool = True
     schema: int = 1
 
     def to_dict(self) -> dict:
@@ -101,6 +102,7 @@ class CartProfile:
                 fingerprint=data.get("fingerprint"),
                 writable=bool(data.get("writable", False)),
                 competitive_filter=bool(data.get("competitive_filter", False)),
+                pause_on_hit=bool(data.get("pause_on_hit", True)),
                 schema=int(data.get("schema", 1)),
             )
         except (KeyError, TypeError, ValueError) as error:
@@ -207,6 +209,13 @@ def set_write_policy(data_dir: Path, label: str, writable: bool) -> CartProfile:
 def set_competitive_filter(data_dir: Path, label: str, enabled: bool) -> CartProfile:
     profile = load_profile(data_dir, label)
     updated = replace(profile, competitive_filter=enabled)
+    write_profile(updated, data_dir)
+    return updated
+
+
+def set_pause_on_hit(data_dir: Path, label: str, enabled: bool) -> CartProfile:
+    profile = load_profile(data_dir, label)
+    updated = replace(profile, pause_on_hit=enabled)
     write_profile(updated, data_dir)
     return updated
 
