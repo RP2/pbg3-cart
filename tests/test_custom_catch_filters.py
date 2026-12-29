@@ -253,6 +253,16 @@ class CustomCatchFilterTests(unittest.TestCase):
         )
         self.assertIn("Competitive Gyarados", self.filter(gyarados))
 
+        magneton = make_pokemon(
+            "Magneton",
+            "Modest",
+            ivs,
+            ability="Magnet Pull",
+            hidden_power="Grass",
+            hidden_power_damage=70,
+        )
+        self.assertIn("Competitive Magneton", self.filter(magneton))
+
 
 if __name__ == "__main__":
     unittest.main()

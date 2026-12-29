@@ -314,7 +314,7 @@ TARGETS = {
         _build(
             ("Modest", "Timid"),
             abilities=("Magnet Pull",),
-            hidden_power=("Ice", "Fire"),
+            hidden_power=("Ice", "Fire", "Grass"),
             special_attack=KEY_IV,
             hp=KEY_IV,
             special_defence=SUPPORT_IV,
