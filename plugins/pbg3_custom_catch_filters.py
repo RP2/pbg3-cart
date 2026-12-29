@@ -106,7 +106,6 @@ TARGETS = {
         ),
         _build(
             ("Naive", "Hasty", "Rash"),
-            hidden_power=("Grass",),
             attack=KEY_IV,
             special_attack=KEY_IV,
             speed=KEY_IV,
@@ -144,7 +143,6 @@ TARGETS = {
     "Gyarados": [
         _build(
             ("Adamant", "Jolly"),
-            hidden_power=("Flying", "Ghost", "Rock"),
             attack=KEY_IV,
             speed=KEY_IV,
             hp=SUPPORT_IV,
@@ -391,7 +389,6 @@ TARGETS = {
         _build(
             ("Timid", "Modest", "Hasty"),
             abilities=("Flash Fire",),
-            hidden_power=("Grass", "Fighting"),
             special_attack=KEY_IV,
             speed=KEY_IV,
             hp=SUPPORT_IV,

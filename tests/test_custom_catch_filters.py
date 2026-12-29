@@ -213,7 +213,7 @@ class CustomCatchFilterTests(unittest.TestCase):
         self.assertIn("Competitive Zapdos", result)
         self.assertIn("Calm", result)
 
-    def test_audited_ability_and_hidden_power_variants(self):
+    def test_audited_ability_and_optional_hidden_power_variants(self):
         ivs = FakeIvs(
             hp=31,
             attack=30,
@@ -233,9 +233,25 @@ class CustomCatchFilterTests(unittest.TestCase):
             hidden_power="Fighting",
             hidden_power_damage=70,
         )
-        result = self.filter(houndoom)
-        self.assertIn("Competitive Houndoom", result)
-        self.assertIn("HP Fighting/Grass 70+", result)
+        self.assertIn("Competitive Houndoom", self.filter(houndoom))
+        houndoom_other_hp = make_pokemon(
+            "Houndoom",
+            "Hasty",
+            ivs,
+            ability="Flash Fire",
+            hidden_power="Water",
+            hidden_power_damage=60,
+        )
+        self.assertIn("Competitive Houndoom", self.filter(houndoom_other_hp))
+
+        gyarados = make_pokemon(
+            "Gyarados",
+            "Adamant",
+            ivs,
+            hidden_power="Water",
+            hidden_power_damage=60,
+        )
+        self.assertIn("Competitive Gyarados", self.filter(gyarados))
 
 
 if __name__ == "__main__":
