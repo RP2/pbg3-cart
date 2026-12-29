@@ -5,45 +5,20 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
-from pbg3.tui import _advanced_menu, _choose_mode, _run, run_tui
-
-
-class ModeMenuTests(unittest.TestCase):
-    def test_enter_selects_manual(self):
-        with patch("builtins.input", return_value=""), redirect_stdout(io.StringIO()):
-            self.assertEqual(_choose_mode(), "Manual")
-
-    def test_number_selects_starters(self):
-        with patch("builtins.input", return_value="2"), redirect_stdout(io.StringIO()):
-            self.assertEqual(_choose_mode(), "Starters")
-
-    def test_custom_mode(self):
-        with patch("builtins.input", side_effect=["10", "Fishing"]), redirect_stdout(
-            io.StringIO()
-        ):
-            self.assertEqual(_choose_mode(), "Fishing")
-
-    def test_typed_mode_is_used(self):
-        with patch(
-            "builtins.input", return_value="Static Soft Resets"
-        ), redirect_stdout(io.StringIO()):
-            self.assertEqual(_choose_mode(), "Static Soft Resets")
-
-    def test_invalid_number_reprompts(self):
-        with patch("builtins.input", side_effect=["99", "1"]), redirect_stdout(io.StringIO()):
-            self.assertEqual(_choose_mode(), "Manual")
+from pbg3.tui import _advanced_menu, _run, run_tui
 
 
 class RunMenuTests(unittest.TestCase):
     def test_failed_run_pauses_before_redrawing_menu(self):
         with patch("pbg3.tui._one_round", side_effect=["5", "q"]), patch(
             "pbg3.tui._menu_text", return_value=("/tmp", "")
-        ), patch("pbg3.tui.load_config", return_value=MagicMock(data_dir="/tmp")), patch(
-            "pbg3.tui._choose_profile", return_value="ruby"
-        ), patch("pbg3.tui._choose_mode", return_value="Manual"), patch(
+        ), patch(
+            "pbg3.tui.load_config", return_value=MagicMock(data_dir=Path("/tmp"))
+        ), patch("pbg3.tui._choose_profile", return_value="ruby"), patch(
             "pbg3.tui._start_run", return_value=1
-        ), patch("pbg3.tui._pause") as pause, redirect_stdout(io.StringIO()):
+        ) as start, patch("pbg3.tui._pause") as pause, redirect_stdout(io.StringIO()):
             self.assertEqual(run_tui(), 0)
+        start.assert_called_once_with(Path("/tmp"), "ruby", None)
         pause.assert_called_once()
 
     def test_clean_run_does_not_pause(self):
@@ -51,11 +26,23 @@ class RunMenuTests(unittest.TestCase):
             "pbg3.tui._menu_text", return_value=("/tmp", "")
         ), patch("pbg3.tui.load_config", return_value=MagicMock(data_dir="/tmp")), patch(
             "pbg3.tui._choose_profile", return_value="ruby"
-        ), patch("pbg3.tui._choose_mode", return_value="Manual"), patch(
-            "pbg3.tui._start_run", return_value=0
-        ), patch("pbg3.tui._pause") as pause, redirect_stdout(io.StringIO()):
+        ), patch("pbg3.tui._start_run", return_value=0), patch(
+            "pbg3.tui._pause"
+        ) as pause, redirect_stdout(io.StringIO()):
             self.assertEqual(run_tui(), 0)
         pause.assert_not_called()
+
+    def test_advanced_menu_shows_current_toggle_states(self):
+        profile = SimpleNamespace(
+            label="ruby", competitive_filter=False, pause_on_hit=True
+        )
+        output = io.StringIO()
+        with patch("builtins.input", return_value="b"), patch(
+            "pbg3.tui.list_profiles", return_value=[profile]
+        ), redirect_stdout(output):
+            _advanced_menu(Path("/tmp"))
+        self.assertIn("filter=off (shiny-only)", output.getvalue())
+        self.assertIn("pause_on_hit=on", output.getvalue())
 
     def test_advanced_menu_removes_cart_after_typing_label(self):
         with patch("builtins.input", side_effect=["2", "ruby-2", "b"]), patch(

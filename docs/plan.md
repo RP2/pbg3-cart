@@ -210,7 +210,7 @@ Acceptance:
 ## Session control
 
 - `python pbg3.py` with no command opens the interactive terminal menu.
-- TUI **Run session** runs in the foreground, shows the normal live output, and tells you to press Ctrl+C to stop and return to the menu.
+- TUI **Run session** runs in the foreground, starts pokebot in Manual mode so the GUI can show location-compatible hunt modes, shows the normal live output, and tells you to press Ctrl+C to stop and return to the menu.
 - `pbg3 run` acquires an exclusive session lock and writes `run/session.json`.
 - Supported Gen 3 Pokémon profiles are write-enabled by default. Unknown ROMs are read-only until `allow-writes --confirm`; `protect` opts any profile out of writes.
 - Read-only sessions hunt and play but do not sync. Checkpoint is refused on a read-only profile.

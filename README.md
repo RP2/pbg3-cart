@@ -30,7 +30,7 @@ python pbg3.py
 `python pbg3.py` with no arguments opens the interactive terminal menu:
 
 - doctor, carts, add/refresh
-- run, status, stop
+- run, status, stop (`Run session` starts Manual; choose a compatible hunt mode in the pokebot GUI)
 - sync, RTC status/set
 - advanced: write test, remove cartridge profile, toggle competitive filter, toggle pause on hit
 
