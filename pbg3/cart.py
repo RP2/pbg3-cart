@@ -264,8 +264,11 @@ def remove_cart(
     logs_dir = Path(data_dir) / "logs"
     if logs_dir.is_dir():
         pattern = re.compile(rf"^pbg3-{re.escape(label)}-\d{{8}}T\d{{6}}\.log$")
+        shiny_log = f"shiny-{label}.log"
         for log in sorted(logs_dir.iterdir()):
-            if log.is_file() and pattern.fullmatch(log.name):
+            if log.is_file() and (
+                pattern.fullmatch(log.name) or log.name == shiny_log
+            ):
                 log.unlink()
                 removed.append(log)
     return removed

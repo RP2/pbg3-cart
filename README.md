@@ -68,7 +68,7 @@ Supported Gen 3 Pokémon profiles are write-enabled by default. Every write stil
 - Local save snapshots during the session; no automatic cart write on every in-game save.
 - One final verified sync on clean close/stop, or manual `sync`/`stop --checkpoint`, with core-only writes and rolling backups. Final sync only uses saves created during the current session; old snapshots are never silently written back.
 - Failed final syncs remember the unsynced snapshot. The next `run`, `sync`, `restore`, or successful checkpoint retry clears the pending marker; `pbg3 carts` shows `pending-sync` while unresolved.
-- Live terminal stats every 5s and a `[SHINY]` summary with the completed phase count.
+- Live terminal stats every 5s and a `[SHINY]` summary with the completed phase count. Each shiny line is also appended to `data/logs/shiny-<cart>.log` with an ISO timestamp; `pbg3 stats` shows the current phase and recent shiny counts.
 - One shiny notification per new entry; old entries are not replayed.
 - Stop-without-save warning when the latest synced save predates the shiny.
 - Stable save fingerprint from trainer ID, secret ID, and trainer name; wrong same-game carts and new games are refused.

@@ -256,10 +256,12 @@ class LiveStats:
         port: int,
         interval: float = STATS_INTERVAL,
         output: Callable[[str], None] | None = None,
+        shiny_log_path: Path | None = None,
     ):
         self.port = port
         self.interval = interval
         self.output = output or print
+        self.shiny_log_path = shiny_log_path
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
         self._last_shiny_count: int | None = None
@@ -296,7 +298,9 @@ class LiveStats:
                 self._last_shiny_count = len(shiny_log)
             elif len(shiny_log) > self._last_shiny_count:
                 for entry in shiny_log[self._last_shiny_count :]:
-                    self.output("\a" + format_shiny(entry))
+                    line = format_shiny(entry)
+                    self.output("\a" + line)
+                    self._append_shiny_log(line)
                 self._last_shiny_count = len(shiny_log)
         encounter_log = fetch_json(self.port, "/encounter_log")
         if isinstance(encounter_log, list):
@@ -316,3 +320,14 @@ class LiveStats:
                     if entry.get("matching_custom_catch_filters"):
                         self.output(format_filter_match(entry))
                 self._last_encounter_id = latest_id
+
+    def _append_shiny_log(self, line: str) -> None:
+        if self.shiny_log_path is None:
+            return
+        try:
+            self.shiny_log_path.parent.mkdir(parents=True, exist_ok=True)
+            stamp = datetime.now(timezone.utc).isoformat(timespec="seconds")
+            with self.shiny_log_path.open("a", encoding="utf-8") as handle:
+                handle.write(f"{stamp} {line}\n")
+        except OSError:
+            pass

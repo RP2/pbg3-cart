@@ -735,9 +735,12 @@ def cmd_run(args: argparse.Namespace) -> int:
             print("stopped (smoke); no cartridge write")
             return 0
 
+        shiny_log_path = Path(config.data_dir) / "logs" / f"shiny-{args.cart}.log"
+        print(f"shiny log: {shiny_log_path}")
         live_stats = LiveStats(
             bot_profile.http_port,
             output=lambda line: print(line, flush=True),
+            shiny_log_path=shiny_log_path,
         )
         live_stats.start()
 

@@ -195,6 +195,35 @@ class ShinyWarningTests(unittest.TestCase):
 
         self.assertEqual(sum(1 for line in output if "[SHINY]" in line), 1)
 
+    def test_shiny_event_is_appended_to_persistent_log_once(self):
+        with tempfile.TemporaryDirectory() as directory:
+            log_path = Path(directory) / "shiny-ruby.log"
+            emulator = {"bot_mode": "Manual", "current_fps": 60}
+            stats = {
+                "current_phase": {"encounters": 0},
+                "totals": {"total_encounters": 3537, "shiny_encounters": 1},
+            }
+
+            def fake_fetch(port, path, timeout=2.0):
+                if path == "/emulator":
+                    return emulator
+                if path == "/stats":
+                    return stats
+                if path == "/shiny_log":
+                    return [SAMPLE_SHINY]
+                return None
+
+            output: list[str] = []
+            with patch("pbg3.stats.fetch_json", side_effect=fake_fetch):
+                live = LiveStats(1, output=output.append, shiny_log_path=log_path)
+                live._last_shiny_count = 0
+                live.tick()
+                live.tick()
+
+            content = log_path.read_text()
+            self.assertEqual(content.count("[SHINY] Treecko"), 1)
+            self.assertIn("3,537 encounters", content)
+
     def test_filter_match_prints_once_with_all_stats(self):
         emulator = {"bot_mode": "Manual", "current_fps": 60}
         stats = {
