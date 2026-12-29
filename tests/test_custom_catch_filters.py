@@ -161,11 +161,13 @@ class CustomCatchFilterTests(unittest.TestCase):
         self.assertIn("Umbreon", result)
         self.assertNotIn("Vaporeon", result)
 
-    def test_keeps_rare_iv_fallbacks(self):
+    def test_keeps_perfect_iv_fallback_only(self):
         perfect = make_pokemon("Pidgey", "Hardy", FakeIvs())
         self.assertIn("perfect IVs", self.filter(perfect))
         zero = make_pokemon("Pidgey", "Hardy", FakeIvs(0, 0, 0, 0, 0, 0))
-        self.assertIn("all 0 IVs", self.filter(zero))
+        self.assertFalse(self.filter(zero))
+        identical = make_pokemon("Pidgey", "Hardy", FakeIvs(12, 12, 12, 12, 12, 12))
+        self.assertFalse(self.filter(identical))
 
     def test_returns_false_for_ordinary_encounter(self):
         ivs = FakeIvs(10, 12, 11, 9, 13, 8)

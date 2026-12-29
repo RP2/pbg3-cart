@@ -615,18 +615,6 @@ def custom_catch_filters(pokemon):
         iv_total = pokemon.ivs.sum()
         if iv_total == 6 * 31:
             return "Pokémon with perfect IVs"
-        if iv_total == 0:
-            return "Pokémon with all 0 IVs"
-        values = (
-            pokemon.ivs.hp,
-            pokemon.ivs.attack,
-            pokemon.ivs.defence,
-            pokemon.ivs.speed,
-            pokemon.ivs.special_attack,
-            pokemon.ivs.special_defence,
-        )
-        if all(value == values[0] for value in values):
-            return "Pokémon with 6 identical IVs of any value"
         return False
     except Exception:
         return False
